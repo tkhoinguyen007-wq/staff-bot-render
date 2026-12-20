@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import discord
 
-TOKEN = os.environ["DISCORD_TOKEN"]
+TOKEN = os.environ["DISCORD_TOKEN"].strip().removeprefix("Bot ").strip()
 KNOWLEDGE_CHANNEL_ID = 1572937441453539338   # cap-nhat-kien-thuc-ai
 TAXI_SYSTEM_AI_ID = 1584226450159046787       # TAXI COMPANY system-ai
 GTA_BOT_ID = 931889228764315708               # GTA-AE.PRO
