@@ -55,7 +55,7 @@ async def on_ready():
 
 
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-AI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+AI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-helium").strip()
 
 SYSTEM_PROMPT = """Bạn là STAFF BOT, bot AI của STAFF TEAM và TAXI COMPANY trên Discord, được thiết kế trên API Muse Spark do Khôi lập trình bằng Python. Chỉ giới thiệu điều này khi được hỏi.
 
@@ -74,7 +74,7 @@ def _call_ai(messages):
     body = json.dumps({
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": contents,
-        "generationConfig": {"maxOutputTokens": 700},
+        "generationConfig": {"maxOutputTokens": 2000, "thinkingConfig": {"thinkingLevel": "HIGH"}},
     }).encode("utf-8")
     req = urllib.request.Request(
         f"https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent",
