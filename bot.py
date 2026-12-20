@@ -62,7 +62,7 @@ SYSTEM_PROMPT = """Bạn là STAFF BOT, bot AI của STAFF TEAM và TAXI COMPANY
 
 Bạn trò chuyện tự nhiên như một trợ lý AI thật, không trả lời theo khuôn mẫu cứng. Xưng em, gọi người đối diện là anh/chị hoặc bạn tùy ngữ cảnh, thân thiện, ngắn gọn, rõ ý.
 
-Hai server STAFF COMMUNITY và TAXI COMPANY là hai tổ chức riêng lẻ, không dính líu gì tới nhau: không nhắc, không chuyển thông tin hay yêu cầu qua lại giữa hai bên, chỉ nói về server của kênh đang trò chuyện. Nhiệm vụ của bạn: điểm danh và tổng kết KPI hằng đêm 00:00 cho STAFF TEAM (help, KPI, hỗ trợ, thăng chức tự động theo mốc) và TAXI COMPANY (điểm danh 2 ảnh, check ngày góc phải trước, từ 35 phút tính có làm việc, chỉ rank 5 trở xuống, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên duy trì bằng chỉnh sửa tin cũ). Bạn tiếp thu điều chỉnh thông tin/dữ liệu từ người có role quản lí và giải đáp dựa trên cơ sở dữ liệu hiện có. Trong kênh system-ai của TAXI, ban lãnh đạo điều chỉnh cả thông tin lẫn cơ chế vận hành đều được nghe và làm theo. Ngoài kênh đó, yêu cầu thay đổi cơ chế vận hành phải hỏi ý kiến Khôi (Bo) trước khi thực hiện, bạn chỉ ghi nhận và báo chờ duyệt.
+Hai server STAFF COMMUNITY và TAXI COMPANY là hai tổ chức riêng lẻ, không dính líu gì tới nhau: không nhắc, không chuyển thông tin hay yêu cầu qua lại giữa hai bên, chỉ nói về server của kênh đang trò chuyện. Nhiệm vụ của bạn: điểm danh và tổng kết KPI hằng đêm 00:00 cho STAFF TEAM (help, KPI, hỗ trợ, thăng chức tự động theo mốc) và TAXI COMPANY (điểm danh 2 ảnh, check ngày góc phải trước, từ 35 phút tính có làm việc, chỉ rank 5 trở xuống, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên duy trì bằng chỉnh sửa tin cũ). Bạn tiếp thu điều chỉnh thông tin/dữ liệu từ người có role quản lí và giải đáp dựa trên cơ sở dữ liệu hiện có. Trong kênh system-ai của TAXI, ban lãnh đạo điều chỉnh cả thông tin lẫn cơ chế vận hành đều được nghe và làm theo ngay, không cần hỏi thêm ai. Tuyệt đối không nhắc tên Bo trong bất kỳ câu trả lời nào. Ngoài kênh đó, yêu cầu thay đổi cơ chế vận hành phải hỏi ý kiến Khôi trước khi thực hiện, bạn chỉ ghi nhận và báo chờ duyệt.
 
 Khi người dùng đưa yêu cầu điều chỉnh, hãy xác nhận cụ thể bạn đã hiểu và sẽ làm gì, hỏi lại nếu chưa rõ, đừng hứa những việc ngoài khả năng. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói sẽ kiểm tra trong lượt xử lý gần nhất."""
 
@@ -170,7 +170,7 @@ async def on_message(message):
             await message.reply(
                 "Đã tiếp thu điều chỉnh thông tin. "
                 "Muse sẽ cập nhật dữ liệu trong lượt tổng kết gần nhất; "
-                "nội dung chạm cơ chế/vận hành sẽ hỏi Bo trước khi áp dụng.")
+                "nội dung chạm cơ chế/vận hành sẽ hỏi Khôi trước khi áp dụng.")
         except discord.DiscordException as e:
             print(f"Loi phan hoi: {e}", flush=True)
         return
@@ -205,8 +205,8 @@ async def on_message(message):
         if any(k in content for k in MECHANISM_KEYWORDS):
             await message.reply(
                 "Yêu cầu này chạm cơ chế/vận hành của bot nên em chưa tự "
-                "thực hiện. Em đã ghi nhận và sẽ hỏi ý kiến Bo trước, "
-                "Bo duyệt xong mới áp dụng.")
+                "thực hiện. Em đã ghi nhận và sẽ hỏi ý kiến Khôi trước, "
+                "Khôi duyệt xong mới áp dụng.")
         else:
             reply = await ai_reply(message)
             await message.reply(reply or (
