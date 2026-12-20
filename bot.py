@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import threading
+import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -74,16 +75,27 @@ def _call_ai(messages):
     body = json.dumps({
         "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
         "contents": contents,
-        "generationConfig": {"maxOutputTokens": 2000, "thinkingConfig": {"thinkingLevel": "HIGH"}},
+        # maxOutputTokens tinh ca thinking tokens: de 2000 thi thinking HIGH
+        # co the an het tran va tra ve rong/cut, bot roi ve cau khuon mau.
+        "generationConfig": {"maxOutputTokens": 8192, "thinkingConfig": {"thinkingLevel": "HIGH"}},
     }).encode("utf-8")
     req = urllib.request.Request(
         f"https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent",
         data=body, method="POST")
     req.add_header("x-goog-api-key", GEMINI_KEY)
     req.add_header("Content-Type", "application/json")
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    parts = data["candidates"][0]["content"]["parts"]
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        print(f"Loi AI HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:500]}", flush=True)
+        raise
+    cand = data["candidates"][0]
+    usage = data.get("usageMetadata", {})
+    print(f"AI xong: finish={cand.get('finishReason')}, "
+          f"thinking={usage.get('thoughtsTokenCount')}, "
+          f"output={usage.get('candidatesTokenCount')}", flush=True)
+    parts = cand.get("content", {}).get("parts", [])
     return "".join(p.get("text", "") for p in parts).strip()
 
 
