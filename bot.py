@@ -45,7 +45,7 @@ client = discord.Client(intents=intents)
 
 @client.event
 async def on_ready():
-    print(f"STAFF BOT online: {client.user} ({client.user.id})", flush=True)
+    print(f"STAFF BOT online: {client.user} ({client.user.id}), AI key: {bool(ANTHROPIC_KEY)}, model: {AI_MODEL}", flush=True)
     await client.change_presence(
         status=discord.Status.online,
         activity=discord.Activity(
@@ -86,6 +86,7 @@ def _call_ai(messages):
 async def ai_reply(message):
     """Tra loi tu nhien bang AI, kem lich su gan nhat cua kenh."""
     if not ANTHROPIC_KEY:
+        print("AI tat: thieu ANTHROPIC_API_KEY", flush=True)
         return None
     history = []
     try:
@@ -103,7 +104,7 @@ async def ai_reply(message):
             text = await asyncio.to_thread(_call_ai, history)
         return text[:1900] if text else None
     except Exception as e:
-        print(f"Loi AI: {e}", flush=True)
+        print(f"Loi AI: {type(e).__name__}: {e}", flush=True)
         return None
 
 MECHANISM_KEYWORDS = [
