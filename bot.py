@@ -3,8 +3,11 @@ cap-nhat-kien-thuc-ai. Khi GTA-AE.PRO tag STAFF BOT ghi dieu chinh
 thong tin, bot phan hoi xac nhan da tiep thu; Muse doc kenh nay
 trong luot tong ket 00:00 de sua du lieu (thong tin sua ngay,
 co che phai hoi Bo truoc)."""
+import asyncio
+import json
 import os
 import threading
+import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import discord
@@ -49,6 +52,59 @@ async def on_ready():
             type=discord.ActivityType.watching,
             name="điểm danh & KPI STAFF TEAM + TAXI COMPANY"))
 
+
+
+ANTHROPIC_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+AI_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-5").strip()
+
+SYSTEM_PROMPT = """Bạn là STAFF BOT, bot AI của STAFF TEAM và TAXI COMPANY trên Discord, được thiết kế trên API Muse Spark do Khôi lập trình bằng Python. Chỉ giới thiệu điều này khi được hỏi.
+
+Bạn trò chuyện tự nhiên như một trợ lý AI thật, không trả lời theo khuôn mẫu cứng. Xưng em, gọi người đối diện là anh/chị hoặc bạn tùy ngữ cảnh, thân thiện, ngắn gọn, rõ ý.
+
+Nhiệm vụ của bạn: điểm danh và tổng kết KPI hằng đêm 00:00 cho STAFF TEAM (help, KPI, hỗ trợ, thăng chức tự động theo mốc) và TAXI COMPANY (điểm danh 2 ảnh, check ngày góc phải trước, từ 35 phút tính có làm việc, chỉ rank 5 trở xuống, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên duy trì bằng chỉnh sửa tin cũ). Bạn tiếp thu điều chỉnh thông tin/dữ liệu từ người có role quản lí và giải đáp dựa trên cơ sở dữ liệu hiện có. Trong kênh system-ai của TAXI, ban lãnh đạo điều chỉnh cả thông tin lẫn cơ chế vận hành đều được nghe và làm theo. Ngoài kênh đó, yêu cầu thay đổi cơ chế vận hành phải hỏi ý kiến Khôi (Bo) trước khi thực hiện, bạn chỉ ghi nhận và báo chờ duyệt.
+
+Khi người dùng đưa yêu cầu điều chỉnh, hãy xác nhận cụ thể bạn đã hiểu và sẽ làm gì, hỏi lại nếu chưa rõ, đừng hứa những việc ngoài khả năng. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói sẽ kiểm tra trong lượt xử lý gần nhất."""
+
+
+def _call_ai(messages):
+    body = json.dumps({
+        "model": AI_MODEL,
+        "max_tokens": 700,
+        "system": SYSTEM_PROMPT,
+        "messages": messages,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.anthropic.com/v1/messages", data=body, method="POST")
+    req.add_header("x-api-key", ANTHROPIC_KEY)
+    req.add_header("anthropic-version", "2023-06-01")
+    req.add_header("Content-Type", "application/json")
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+    return "".join(b.get("text", "") for b in data.get("content", [])).strip()
+
+
+async def ai_reply(message):
+    """Tra loi tu nhien bang AI, kem lich su gan nhat cua kenh."""
+    if not ANTHROPIC_KEY:
+        return None
+    history = []
+    try:
+        async for m in message.channel.history(limit=11):
+            if m.id == message.id or not m.content:
+                continue
+            role = "assistant" if m.author.id == client.user.id else "user"
+            history.append({"role": role, "content": m.content[:1500]})
+    except discord.DiscordException:
+        pass
+    history.reverse()
+    history.append({"role": "user", "content": message.content[:2000]})
+    try:
+        async with message.channel.typing():
+            text = await asyncio.to_thread(_call_ai, history)
+        return text[:1900] if text else None
+    except Exception as e:
+        print(f"Loi AI: {e}", flush=True)
+        return None
 
 MECHANISM_KEYWORDS = [
     "ngưỡng", "kpi hằng ngày", "luật", "cơ chế", "vận hành", "lịch chạy",
@@ -115,12 +171,13 @@ async def on_message(message):
                     "Em là bot được thiết kế trên API Muse Spark, "
                     "do Khôi lập trình bằng Python ạ.")
                 return
-            await message.add_reaction("✅")
-            await message.reply(
+            reply = await ai_reply(message)
+            await message.reply(reply or (
                 "Đã tiếp thu chỉ đạo của ban lãnh đạo. Em sẽ điều chỉnh "
                 "thông tin/cơ chế vận hành theo yêu cầu trong lượt xử lý "
-                "gần nhất và báo lại kết quả.")
-            await forward_request(message, "chỉ đạo ban lãnh đạo TAXI (thông tin/cơ chế)")
+                "gần nhất và báo lại kết quả."))
+            if len(message.content) > 12:
+                await forward_request(message, "chỉ đạo ban lãnh đạo TAXI (thông tin/cơ chế)")
         except discord.DiscordException as e:
             print(f"Loi phan hoi system-ai: {e}", flush=True)
         return
@@ -137,12 +194,13 @@ async def on_message(message):
                 "Bo duyệt xong mới áp dụng.")
             await forward_request(message, "cơ chế (chờ Bo duyệt)")
         else:
-            await message.add_reaction("✅")
-            await message.reply(
+            reply = await ai_reply(message)
+            await message.reply(reply or (
                 "Đã tiếp thu yêu cầu. Em sẽ điều chỉnh dữ liệu thu thập "
                 "hoặc giải đáp dựa trên cơ sở dữ liệu hiện có trong lượt "
-                "xử lý gần nhất; cơ chế vận hành giữ nguyên.")
-            await forward_request(message, "điều chỉnh dữ liệu")
+                "xử lý gần nhất; cơ chế vận hành giữ nguyên."))
+            if len(message.content) > 12:
+                await forward_request(message, "điều chỉnh dữ liệu")
     except discord.DiscordException as e:
         print(f"Loi phan hoi lenh quan li: {e}", flush=True)
 
