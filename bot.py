@@ -45,7 +45,7 @@ client = discord.Client(intents=intents)
 
 @client.event
 async def on_ready():
-    print(f"STAFF BOT online: {client.user} ({client.user.id}), AI key: {bool(ANTHROPIC_KEY)}, model: {AI_MODEL}", flush=True)
+    print(f"STAFF BOT online: {client.user} ({client.user.id}), AI key: {bool(GEMINI_KEY)}, model: {AI_MODEL}", flush=True)
     await client.change_presence(
         status=discord.Status.online,
         activity=discord.Activity(
@@ -54,8 +54,8 @@ async def on_ready():
 
 
 
-ANTHROPIC_KEY = os.environ.get("ANTHROPIC_API_KEY", "").strip()
-AI_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-4-5").strip()
+GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+AI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
 
 SYSTEM_PROMPT = """Bạn là STAFF BOT, bot AI của STAFF TEAM và TAXI COMPANY trên Discord, được thiết kế trên API Muse Spark do Khôi lập trình bằng Python. Chỉ giới thiệu điều này khi được hỏi.
 
@@ -67,26 +67,30 @@ Khi người dùng đưa yêu cầu điều chỉnh, hãy xác nhận cụ thể
 
 
 def _call_ai(messages):
+    contents = []
+    for m in messages:
+        role = "model" if m["role"] == "assistant" else "user"
+        contents.append({"role": role, "parts": [{"text": m["content"]}]})
     body = json.dumps({
-        "model": AI_MODEL,
-        "max_tokens": 700,
-        "system": SYSTEM_PROMPT,
-        "messages": messages,
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "contents": contents,
+        "generationConfig": {"maxOutputTokens": 700},
     }).encode("utf-8")
     req = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages", data=body, method="POST")
-    req.add_header("x-api-key", ANTHROPIC_KEY)
-    req.add_header("anthropic-version", "2023-06-01")
+        f"https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent",
+        data=body, method="POST")
+    req.add_header("x-goog-api-key", GEMINI_KEY)
     req.add_header("Content-Type", "application/json")
     with urllib.request.urlopen(req, timeout=60) as resp:
         data = json.loads(resp.read().decode("utf-8"))
-    return "".join(b.get("text", "") for b in data.get("content", [])).strip()
+    parts = data["candidates"][0]["content"]["parts"]
+    return "".join(p.get("text", "") for p in parts).strip()
 
 
 async def ai_reply(message):
     """Tra loi tu nhien bang AI, kem lich su gan nhat cua kenh."""
-    if not ANTHROPIC_KEY:
-        print("AI tat: thieu ANTHROPIC_API_KEY", flush=True)
+    if not GEMINI_KEY:
+        print("AI tat: thieu GEMINI_API_KEY", flush=True)
         return None
     history = []
     try:
