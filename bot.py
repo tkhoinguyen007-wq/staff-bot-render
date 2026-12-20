@@ -49,23 +49,78 @@ async def on_ready():
             name="điểm danh & KPI STAFF TEAM + TAXI COMPANY"))
 
 
+MECHANISM_KEYWORDS = [
+    "ngưỡng", "kpi hằng ngày", "luật", "cơ chế", "vận hành", "lịch chạy",
+    "mẫu bảng", "quy trình", "đổi giờ", "thêm bước", "bỏ bước",
+    "threshold", "mechanism",
+]
+
+
+def is_manager(member):
+    """Role Manager Department hoac role co quyen quan li server."""
+    if not isinstance(member, discord.Member):
+        return False
+    for role in member.roles:
+        if "manager department" in role.name.lower():
+            return True
+        if role.permissions.administrator or role.permissions.manage_guild:
+            return True
+    return False
+
+
+async def forward_request(message, kind):
+    """Chuyen yeu cau vao kenh cap-nhat-kien-thuc-ai de Muse xu ly."""
+    channel = client.get_channel(KNOWLEDGE_CHANNEL_ID)
+    if channel is None or channel.id == message.channel.id:
+        return
+    await channel.send(
+        f"<@{GTA_BOT_ID}> yêu cầu {kind} từ {message.author.display_name} "
+        f"trong kênh {message.channel.name}: {message.content}")
+
+
 @client.event
 async def on_message(message):
-    if message.author.id != GTA_BOT_ID:
+    if message.author.id == STAFF_BOT_ID:
         return
-    if message.channel.id != KNOWLEDGE_CHANNEL_ID:
+    mentioned = STAFF_BOT_ID in [u.id for u in message.mentions]
+    if not mentioned:
         return
-    if STAFF_BOT_ID not in [u.id for u in message.mentions]:
+
+    # GTA-AE.PRO tag trong kenh kien thuc: tiep thu dieu chinh thong tin
+    if message.author.id == GTA_BOT_ID:
+        if message.channel.id != KNOWLEDGE_CHANNEL_ID:
+            return
+        print(f"GTA-AE.PRO dieu chinh: {message.content}", flush=True)
+        try:
+            await message.add_reaction("✅")
+            await message.reply(
+                "Đã tiếp thu điều chỉnh thông tin. "
+                "Muse sẽ cập nhật dữ liệu trong lượt tổng kết gần nhất; "
+                "nội dung chạm cơ chế/vận hành sẽ hỏi Bo trước khi áp dụng.")
+        except discord.DiscordException as e:
+            print(f"Loi phan hoi: {e}", flush=True)
         return
-    print(f"GTA-AE.PRO dieu chinh: {message.content}", flush=True)
+
+    # Lenh sua doi tu nguoi co role quan li (Bo chot 20/12/2026)
+    if not is_manager(message.author):
+        return
+    content = message.content.lower()
     try:
-        await message.add_reaction("✅")
-        await message.reply(
-            "Đã tiếp thu điều chỉnh thông tin. "
-            "Muse sẽ cập nhật dữ liệu trong lượt tổng kết gần nhất; "
-            "nội dung chạm cơ chế/vận hành sẽ hỏi Bo trước khi áp dụng.")
+        if any(k in content for k in MECHANISM_KEYWORDS):
+            await message.reply(
+                "Yêu cầu này chạm cơ chế/vận hành của bot nên em chưa tự "
+                "thực hiện. Em đã ghi nhận và sẽ hỏi ý kiến Bo trước, "
+                "Bo duyệt xong mới áp dụng.")
+            await forward_request(message, "cơ chế (chờ Bo duyệt)")
+        else:
+            await message.add_reaction("✅")
+            await message.reply(
+                "Đã tiếp thu yêu cầu. Em sẽ điều chỉnh dữ liệu thu thập "
+                "hoặc giải đáp dựa trên cơ sở dữ liệu hiện có trong lượt "
+                "xử lý gần nhất; cơ chế vận hành giữ nguyên.")
+            await forward_request(message, "điều chỉnh dữ liệu")
     except discord.DiscordException as e:
-        print(f"Loi phan hoi: {e}", flush=True)
+        print(f"Loi phan hoi lenh quan li: {e}", flush=True)
 
 
 if __name__ == "__main__":
