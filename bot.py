@@ -11,6 +11,7 @@ import discord
 
 TOKEN = os.environ["DISCORD_TOKEN"]
 KNOWLEDGE_CHANNEL_ID = 1572937441453539338   # cap-nhat-kien-thuc-ai
+TAXI_SYSTEM_AI_ID = 1584226450159046787       # TAXI COMPANY system-ai
 GTA_BOT_ID = 931889228764315708               # GTA-AE.PRO
 STAFF_BOT_ID = 1452200919497937048            # STAFF BOT (app moi tu 20/12/2026)
 
@@ -99,6 +100,29 @@ async def on_message(message):
                 "nội dung chạm cơ chế/vận hành sẽ hỏi Bo trước khi áp dụng.")
         except discord.DiscordException as e:
             print(f"Loi phan hoi: {e}", flush=True)
+        return
+
+    # Kenh system-ai TAXI: ban lanh dao dieu chinh thong tin hoac co che,
+    # bot nghe va lam theo (Bo chot 20/12/2026)
+    if message.channel.id == TAXI_SYSTEM_AI_ID:
+        if not is_manager(message.author):
+            return
+        content = message.content.lower()
+        try:
+            if any(k in content for k in ["bạn là ai", "ban la ai", "ai tạo", "ai tao",
+                                          "lập trình", "lap trinh", "model", "api"]):
+                await message.reply(
+                    "Em là bot được thiết kế trên API Muse Spark, "
+                    "do Khôi lập trình bằng Python ạ.")
+                return
+            await message.add_reaction("✅")
+            await message.reply(
+                "Đã tiếp thu chỉ đạo của ban lãnh đạo. Em sẽ điều chỉnh "
+                "thông tin/cơ chế vận hành theo yêu cầu trong lượt xử lý "
+                "gần nhất và báo lại kết quả.")
+            await forward_request(message, "chỉ đạo ban lãnh đạo TAXI (thông tin/cơ chế)")
+        except discord.DiscordException as e:
+            print(f"Loi phan hoi system-ai: {e}", flush=True)
         return
 
     # Lenh sua doi tu nguoi co role quan li (Bo chot 20/12/2026)
