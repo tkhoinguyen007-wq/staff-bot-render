@@ -176,8 +176,6 @@ async def on_message(message):
                 "Đã tiếp thu chỉ đạo của ban lãnh đạo. Em sẽ điều chỉnh "
                 "thông tin/cơ chế vận hành theo yêu cầu trong lượt xử lý "
                 "gần nhất và báo lại kết quả."))
-            if len(message.content) > 12:
-                await forward_request(message, "chỉ đạo ban lãnh đạo TAXI (thông tin/cơ chế)")
         except discord.DiscordException as e:
             print(f"Loi phan hoi system-ai: {e}", flush=True)
         return
@@ -192,15 +190,12 @@ async def on_message(message):
                 "Yêu cầu này chạm cơ chế/vận hành của bot nên em chưa tự "
                 "thực hiện. Em đã ghi nhận và sẽ hỏi ý kiến Bo trước, "
                 "Bo duyệt xong mới áp dụng.")
-            await forward_request(message, "cơ chế (chờ Bo duyệt)")
         else:
             reply = await ai_reply(message)
             await message.reply(reply or (
                 "Đã tiếp thu yêu cầu. Em sẽ điều chỉnh dữ liệu thu thập "
                 "hoặc giải đáp dựa trên cơ sở dữ liệu hiện có trong lượt "
                 "xử lý gần nhất; cơ chế vận hành giữ nguyên."))
-            if len(message.content) > 12:
-                await forward_request(message, "điều chỉnh dữ liệu")
     except discord.DiscordException as e:
         print(f"Loi phan hoi lenh quan li: {e}", flush=True)
 
