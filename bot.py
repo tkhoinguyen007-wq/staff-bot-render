@@ -12,7 +12,7 @@ import discord
 TOKEN = os.environ["DISCORD_TOKEN"]
 KNOWLEDGE_CHANNEL_ID = 1572937441453539338   # cap-nhat-kien-thuc-ai
 GTA_BOT_ID = 931889228764315708               # GTA-AE.PRO
-STAFF_BOT_ID = 1572692030079893544            # STAFF BOT
+STAFF_BOT_ID = 1452200919497937048            # STAFF BOT (app moi tu 20/12/2026)
 
 
 class Health(BaseHTTPRequestHandler):
@@ -80,9 +80,9 @@ async def forward_request(message, kind):
 
 @client.event
 async def on_message(message):
-    if message.author.id == STAFF_BOT_ID:
+    if message.author.id == client.user.id:
         return
-    mentioned = STAFF_BOT_ID in [u.id for u in message.mentions]
+    mentioned = client.user.id in [u.id for u in message.mentions]
     if not mentioned:
         return
 
