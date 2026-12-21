@@ -391,14 +391,38 @@ def _clean_command(content):
 
 def _looks_like_fix(content):
     text = _norm_text(re.sub(r"<@!?\d+>", " ", content or ""))
-    return bool(re.search(r"\d", text)) and any(k in text for k in FIX_KEYWORDS)
+    return bool(re.search(r"\d", text)) and (
+        any(k in text for k in FIX_KEYWORDS)
+        or bool(re.search(r"\b(cong|tru)\b", text)))
+
+
+def _make_item(server_key, person, field, new_value, delta=None):
+    data_key, label, unit = FIX_FIELDS[server_key][field]
+    old_value = person.get(data_key)
+    if not isinstance(old_value, int):
+        return None
+    if new_value is None and delta is not None:
+        new_value = old_value + delta
+    if new_value is None or new_value < 0 or new_value > 100000:
+        return None
+    return {"person": person["name"], "field": field, "data_key": data_key,
+            "label": label, "unit": unit, "old_value": old_value,
+            "new_value": new_value, "delta": delta}
+
+
+def _wrap_fix(server_key, items):
+    items = [i for i in items if i]
+    if not items:
+        return None
+    return {"server_key": server_key, "items": items}
 
 
 def _extract_fix(server_key, content):
-    """Dung Gemini trich xuat yeu cau sua so lieu; tra dict hoac None.
+    """Dung Gemini trich xuat yeu cau sua/cong/tru so lieu; dict hoac None.
 
-    Chi tra ve khi chac chan: dung nguoi trong du lieu cua dung server,
-    dung truong so lieu, gia tri moi ro rang va khac gia tri hien tai.
+    Ho tro mot hoac nhieu nguoi trong mot tin: moi muc co delta (cong/tru)
+    hoac new_value (dat lai so dung). Yeu cau hen "ngay mai hay cong..."
+    van trich xuat binh thuong de hoi xac nhan va ap ngay khi ok.
     """
     data = _load_bot_data()
     people = (data or {}).get(server_key, {}).get("people", [])
@@ -408,22 +432,27 @@ def _extract_fix(server_key, content):
         return _extract_fix_regex(server_key, content, people)
     fields = ", ".join(FIX_FIELDS[server_key])
     prompt = (
-        "Bạn trích xuất yêu cầu SỬA SỐ LIỆU từ tin nhắn của lãnh đạo.\n"
+        "Bạn trích xuất yêu cầu SỬA/CỘNG/TRỪ SỐ LIỆU từ tin nhắn của "
+        "lãnh đạo.\n"
         f"Server: {server_key}. Trường số liệu hợp lệ: {fields} "
         "(taxi: kpi_days là số ngày KPI; staff: kpi là KPI tích lũy, "
         "help_month là help trong tháng, support_total là hỗ trợ tích lũy).\n"
         "Danh sách người và số liệu hiện tại:\n"
         + json.dumps(people, ensure_ascii=False)
         + "\nTin nhắn: " + re.sub(r"<@!?\d+>", " ", content or "")
-        + "\nChỉ coi là yêu cầu sửa khi tin nhắn khẳng định số hiện tại sai "
-          "và nêu số đúng mới cho một người cụ thể (ví dụ: 'A cập nhật sai "
-          "rồi, 5 ngày mới đúng'). Câu hỏi số liệu, chào hỏi, yêu cầu đổi "
-          "cơ chế/ngưỡng/luật không phải sửa số liệu.\n"
+        + "\nYêu cầu hợp lệ gồm: khẳng định số hiện tại sai và nêu số "
+          "đúng mới; hoặc cộng/trừ một lượng cho một hoặc nhiều người "
+          "(ví dụ: 'cộng 3 kpi cho A, cộng 2 kpi cho B', 'trừ 1 KPI của "
+          "A'). Yêu cầu hẹn ngày mai/ngày khác vẫn là yêu cầu hợp lệ, "
+          "cứ trích xuất như thường. Câu hỏi số liệu, chào hỏi, yêu cầu "
+          "đổi cơ chế/ngưỡng/luật không phải sửa số liệu.\n"
           "Trả về DUY NHẤT một JSON: {\"is_correction\": true/false, "
-          "\"confident\": true/false, \"person\": \"tên đúng nguyên văn trong "
-          "danh sách hoặc null\", \"field\": \"một trường hợp lệ hoặc null\", "
-          "\"new_value\": số nguyên hoặc null}. confident chỉ true khi chắc "
-          "chắn cả người, trường và số mới.")
+          "\"confident\": true/false, \"corrections\": [{\"person\": "
+          "\"tên đúng nguyên văn trong danh sách\", \"field\": \"một "
+          "trường hợp lệ\", \"delta\": số nguyên có dấu khi cộng/trừ "
+          "hoặc null, \"new_value\": số nguyên khi đặt lại số đúng "
+          "hoặc null}]}. confident chỉ true khi chắc chắn mọi người, "
+          "trường và lượng cộng/trừ hoặc số mới.")
     try:
         raw = _gemini_generate(
             "Bạn là bộ trích xuất dữ liệu, chỉ trả JSON.",
@@ -437,45 +466,105 @@ def _extract_fix(server_key, content):
         return _extract_fix_regex(server_key, content, people)
     if not parsed.get("is_correction") or not parsed.get("confident"):
         return None
-    field = parsed.get("field")
-    if field not in FIX_FIELDS[server_key]:
-        return None
-    try:
-        new_value = int(parsed.get("new_value"))
-    except (TypeError, ValueError):
-        return None
-    if new_value < 0 or new_value > 100000:
-        return None
-    person = None
-    for p in people:
-        if _norm_text(p.get("name")) == _norm_text(parsed.get("person")):
-            person = p
-            break
-    if person is None:
-        return None
-    data_key, label, unit = FIX_FIELDS[server_key][field]
-    old_value = person.get(data_key)
-    if not isinstance(old_value, int):
-        return None
-    return {"server_key": server_key, "person": person["name"],
-            "field": field, "data_key": data_key, "label": label,
-            "unit": unit, "old_value": old_value, "new_value": new_value}
+    corrections = parsed.get("corrections")
+    if not isinstance(corrections, list) or not corrections:
+        # Tuong thich dang cu mot nguoi
+        corrections = [parsed] if parsed.get("person") else []
+    items = []
+    for c in corrections:
+        if not isinstance(c, dict):
+            return None
+        field = c.get("field")
+        if field not in FIX_FIELDS[server_key]:
+            return None
+        person = next((pp for pp in people
+                       if _norm_text(pp.get("name"))
+                       == _norm_text(c.get("person"))), None)
+        if person is None:
+            return None
+        try:
+            delta = int(c["delta"]) if c.get("delta") is not None else None
+            new_value = (int(c["new_value"])
+                         if c.get("new_value") is not None else None)
+        except (TypeError, ValueError):
+            return None
+        if delta is not None and not -100000 <= delta <= 100000:
+            return None
+        item = _make_item(server_key, person, field, new_value, delta)
+        if item is None:
+            return None
+        items.append(item)
+    return _wrap_fix(server_key, items)
+
+
+def _field_from_text(server_key, text):
+    if server_key == "taxi":
+        return "kpi_days"
+    if "help" in text:
+        return "help_month"
+    if "ho tro" in text or "support" in text:
+        return "support_total"
+    return "kpi"
+
+
+def _extract_delta_regex(server_key, text, people):
+    """Mau cong/tru N (kpi/ngay/help/luot) cho Ten, nhieu nguoi mot tin."""
+    items, seen = [], set()
+    # Dang 1: cong/tru N [don vi] [cho/cua] Ten
+    for m in re.finditer(
+            r"\b(cong|tru)\s+(\d+)\s*(kpi|ngay|help|luot|ho tro)?"
+            r"\s*(?:cho|cua)?\s+", text):
+        delta = int(m.group(2)) * (1 if m.group(1) == "cong" else -1)
+        tail = text[m.end():m.end() + 60]
+        best = None
+        for person in people:
+            pname = _norm_text(person.get("name"))
+            idx = tail.find(pname)
+            if idx >= 0 and (best is None or idx < best[0]
+                             or (idx == best[0]
+                                 and len(pname) > len(best[1]))):
+                best = (idx, pname, person)
+        if best is None:
+            continue
+        person = best[2]
+        field = _field_from_text(server_key, m.group(3) or text)
+        key = (person["name"], field)
+        if key in seen:
+            continue
+        seen.add(key)
+        item = _make_item(server_key, person, field, None, delta)
+        if item:
+            items.append(item)
+    if items:
+        return items
+    # Dang 2: cong/tru [cho] Ten N [don vi]
+    for person in people:
+        pname = re.escape(_norm_text(person.get("name")))
+        m = re.search(rf"\b(cong|tru)\s+(?:cho\s+)?{pname}\s+(\d+)",
+                      text)
+        if not m:
+            continue
+        delta = int(m.group(2)) * (1 if m.group(1) == "cong" else -1)
+        field = _field_from_text(server_key, text)
+        item = _make_item(server_key, person, field, None, delta)
+        if item:
+            items.append(item)
+    return items
 
 
 def _extract_fix_regex(server_key, content, people):
-    """Trich xuat sua so lieu bang regex khi AI loi het."""
+    """Trich xuat sua/cong/tru so lieu bang regex khi AI loi het."""
     text = _norm_text(re.sub(r"<@!?\d+>", " ", content or ""))
+    delta_items = _extract_delta_regex(server_key, text, people)
+    if delta_items:
+        print("Trich xuat cong/tru bang regex: " + ", ".join(
+            f"{i['person']} {i['field']} {i['old_value']} -> "
+            f"{i['new_value']}" for i in delta_items), flush=True)
+        return _wrap_fix(server_key, delta_items)
     person = _match_person(people, text)
     if person is None:
         return None
-    if server_key == "taxi":
-        field = "kpi_days"
-    elif "help" in text:
-        field = "help_month"
-    elif "ho tro" in text or "support" in text:
-        field = "support_total"
-    else:
-        field = "kpi"
+    field = _field_from_text(server_key, text)
     data_key, label, unit = FIX_FIELDS[server_key][field]
     old_value = person.get(data_key)
     if not isinstance(old_value, int):
@@ -497,9 +586,8 @@ def _extract_fix_regex(server_key, content, people):
         return None
     print(f"Trich xuat sua so lieu bang regex: {person['name']} "
           f"{field} {old_value} -> {new_value}", flush=True)
-    return {"server_key": server_key, "person": person["name"],
-            "field": field, "data_key": data_key, "label": label,
-            "unit": unit, "old_value": old_value, "new_value": new_value}
+    return _wrap_fix(server_key, [
+        _make_item(server_key, person, field, new_value)])
 
 
 def _github_update_data(fix):
@@ -521,15 +609,18 @@ def _github_update_data(fix):
             data = json.loads(base64.b64decode(
                 current["content"]).decode("utf-8"))
             people = data[fix["server_key"]]["people"]
-            target = next((p for p in people
-                           if p.get("name") == fix["person"]), None)
-            if target is None:
-                return False, "không thấy người này trong dữ liệu"
-            target[fix["data_key"]] = fix["new_value"]
+            for item in fix["items"]:
+                target = next((p for p in people
+                               if p.get("name") == item["person"]), None)
+                if target is None:
+                    return False, "không thấy người này trong dữ liệu"
+                target[item["data_key"]] = item["new_value"]
+            summary = "; ".join(
+                f"{i['person']} {i['field']} {i['old_value']} -> "
+                f"{i['new_value']}" for i in fix["items"])
             payload = json.dumps({
-                "message": (f"Fix {fix['server_key']} {fix['person']} "
-                            f"{fix['field']} {fix['old_value']} -> "
-                            f"{fix['new_value']} (system-ai)"),
+                "message": (f"Fix {fix['server_key']} {summary} "
+                            "(system-ai)"),
                 "content": base64.b64encode(
                     (json.dumps(data, ensure_ascii=False, indent=2)
                      + "\n").encode("utf-8")).decode("ascii"),
@@ -555,12 +646,14 @@ def _github_update_data(fix):
 
 
 async def _edit_kpi_board(fix):
-    """Sua dong cua nguoi do tren bang KPI gan nhat cua STAFF BOT.
+    """Sua dong cua tung nguoi tren bang KPI gan nhat cua STAFF BOT.
 
     Tra (ok, ghi_chu). Chi truong KPI moi co tren bang KPI; help thang /
     ho tro tich luy khong nam tren bang nay.
     """
-    if fix["field"] not in ("kpi_days", "kpi"):
+    kpi_items = [i for i in fix["items"]
+                 if i["field"] in ("kpi_days", "kpi")]
+    if not kpi_items:
         return False, "chỉ số này không nằm trên bảng KPI"
     channel = client.get_channel(KPI_CHANNELS[fix["server_key"]])
     if channel is None:
@@ -581,39 +674,54 @@ async def _edit_kpi_board(fix):
         return False, f"không đọc được bảng KPI ({e})"
     if board is None:
         return False, "không thấy bảng KPI gần nhất của em"
-    name = re.escape(fix["person"]).replace(r"\ ", r"\s+")
-    if fix["server_key"] == "taxi":
-        pattern = re.compile(
-            rf"^(\s*{name}\s*:\s*)\d+(\s*Ngày.*)$",
-            re.MULTILINE | re.IGNORECASE)
-    else:
-        pattern = re.compile(
-            rf"^(\s*{name}\s*:\s*)\d+((?:\s*\( \+1 \))?\s*)$",
-            re.MULTILINE | re.IGNORECASE)
-    new_content, n = pattern.subn(
-        rf"\g<1>{fix['new_value']}\g<2>", board.content, count=1)
-    if n == 0:
+    content = board.content
+    missing = []
+    for item in kpi_items:
+        name = re.escape(item["person"]).replace(r"\ ", r"\s+")
+        if fix["server_key"] == "taxi":
+            pattern = re.compile(
+                rf"^(\s*{name}\s*:\s*)\d+(\s*Ngày.*)$",
+                re.MULTILINE | re.IGNORECASE)
+        else:
+            pattern = re.compile(
+                rf"^(\s*{name}\s*:\s*)\d+((?:\s*\( \+1 \))?\s*)$",
+                re.MULTILINE | re.IGNORECASE)
+        content, n = pattern.subn(
+            rf"\g<1>{item['new_value']}\g<2>", content, count=1)
+        if n == 0:
+            missing.append(item["person"])
+    if len(missing) == len(kpi_items):
         return False, "không thấy dòng của người này trên bảng KPI"
     try:
-        await board.edit(content=new_content)
+        await board.edit(content=content)
     except discord.DiscordException as e:
         return False, f"sửa bảng KPI lỗi ({e})"
+    if missing:
+        return False, ("đã sửa các dòng còn lại, chưa thấy dòng của "
+                       + ", ".join(missing))
     return True, ""
 
 
 async def _apply_fix(message, fix):
-    """Ap dung sua so lieu ngay va bao lai ket qua tung phan."""
+    """Ap dung sua/cong/tru so lieu ngay va bao lai ket qua tung phan."""
     data_ok, data_note = await asyncio.to_thread(_github_update_data, fix)
     board_ok, board_note = await _edit_kpi_board(fix)
-    lines = [f"Dạ em đã chỉnh sửa {fix['label']} của {fix['person']}: "
-             f"{fix['old_value']} → {fix['new_value']} {fix['unit']} ạ."]
+    lines = ["Dạ em đã chỉnh sửa ngay ạ:"]
+    for item in fix["items"]:
+        delta_text = ""
+        if item.get("delta"):
+            sign = "+" if item["delta"] > 0 else ""
+            delta_text = f" ({sign}{item['delta']})"
+        lines.append(f"- {item['label']} của {item['person']}: "
+                     f"{item['old_value']} → {item['new_value']} "
+                     f"{item['unit']}{delta_text}")
     lines.append("- Dữ liệu: " + ("đã cập nhật ngay." if data_ok else
                  f"chưa ghi được do {data_note}; em vẫn ghi nhận chỉ đạo "
                  "để lượt tổng kết 00:00 áp vào dữ liệu gốc."))
     if board_ok:
         lines.append("- Bảng KPI: đã sửa trực tiếp trên bảng đã đăng "
                      "(đã chỉnh sửa).")
-    elif fix["field"] in ("kpi_days", "kpi"):
+    elif any(i["field"] in ("kpi_days", "kpi") for i in fix["items"]):
         lines.append(f"- Bảng KPI: chưa sửa được ({board_note}).")
     await message.reply("\n".join(lines))
 
@@ -640,9 +748,10 @@ async def _handle_pending_reply(message):
 
 
 async def _maybe_ask_fix(message, server_key):
-    """Neu tin nhan la bao sua so lieu chac chan, hoi xac nhan.
+    """Neu tin nhan la bao sua/cong/tru so lieu chac chan, hoi xac nhan.
 
-    Tra True neu da hoi (khong can tra loi AI thuong nua).
+    Tra True neu da hoi (khong can tra loi AI thuong nua). Yeu cau hen
+    "ngay mai hay cong..." cung hoi xac nhan va ap ngay khi ok.
     """
     if not _looks_like_fix(message.content):
         return False
@@ -651,19 +760,30 @@ async def _maybe_ask_fix(message, server_key):
             _extract_fix, server_key, message.content)
     if fix is None:
         return False
-    if fix["new_value"] == fix["old_value"]:
-        await message.reply(
-            f"Dạ {fix['label']} của {fix['person']} hiện đã là "
-            f"{fix['old_value']} {fix['unit']} rồi ạ, không cần sửa.")
+    changed = [i for i in fix["items"]
+               if i["new_value"] != i["old_value"]]
+    if not changed:
+        detail = "; ".join(
+            f"{i['label']} của {i['person']} hiện đã là "
+            f"{i['old_value']} {i['unit']}" for i in fix["items"])
+        await message.reply(f"Dạ {detail} rồi ạ, không cần sửa.")
         return True
+    fix["items"] = changed
     fix["expires"] = time.time() + PENDING_TTL
     _pending_fixes[(message.channel.id, message.author.id)] = fix
-    await message.reply(
-        f"Dạ em kiểm tra thấy {fix['label']} của {fix['person']} hiện "
-        f"đang ghi {fix['old_value']} {fix['unit']}. Anh/chị muốn em "
-        f"cập nhật ngay thành {fix['new_value']} {fix['unit']} không ạ? "
-        "Anh/chị trả lời 'ok' là em chỉnh sửa ngay trên dữ liệu và "
-        "bảng KPI, trả lời 'không' là em giữ nguyên.")
+    lines = ["Dạ em kiểm tra thấy số liệu hiện tại như sau ạ:"]
+    for item in changed:
+        delta_text = ""
+        if item.get("delta"):
+            sign = "+" if item["delta"] > 0 else ""
+            delta_text = f" ({sign}{item['delta']})"
+        lines.append(f"- {item['label']} của {item['person']}: "
+                     f"{item['old_value']} → {item['new_value']} "
+                     f"{item['unit']}{delta_text}")
+    lines.append("Anh/chị muốn em cập nhật ngay như trên không ạ? "
+                 "Anh/chị trả lời 'ok' là em chỉnh sửa ngay trên dữ "
+                 "liệu và bảng KPI, trả lời 'không' là em giữ nguyên.")
+    await message.reply("\n".join(lines))
     return True
 
 
