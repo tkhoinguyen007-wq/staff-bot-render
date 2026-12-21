@@ -4,6 +4,7 @@ thong tin, bot phan hoi xac nhan da tiep thu; Muse doc kenh nay
 trong luot tong ket 00:00 de sua du lieu (thong tin sua ngay,
 co che phai hoi Bo truoc)."""
 import asyncio
+import datetime
 import difflib
 import base64
 import json
@@ -117,7 +118,7 @@ Bạn trò chuyện tự nhiên như một trợ lý AI thật, không trả l�
 
 Hai server STAFF COMMUNITY và TAXI COMPANY là hai tổ chức riêng lẻ, không dính líu gì tới nhau: không nhắc, không chuyển thông tin hay yêu cầu qua lại giữa hai bên, chỉ nói về server của kênh đang trò chuyện, đúng tên server ghi trong tin nhắn; tuyệt đối không nhắc tên server còn lại. Nhiệm vụ của bạn: điểm danh và tổng kết KPI hằng đêm 00:00 cho STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support phải đậu thi thăng chức mới lên chức vụ mới) và TAXI COMPANY (điểm danh 2 ảnh, check ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn người có role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên duy trì bằng chỉnh sửa tin cũ). Bạn tiếp thu điều chỉnh thông tin/dữ liệu từ người có role quản lí và giải đáp dựa trên cơ sở dữ liệu hiện có. Trong kênh system-ai của cả STAFF lẫn TAXI, ban lãnh đạo/quản lí điều chỉnh cả thông tin lẫn cơ chế vận hành đều được nghe và làm theo ngay, toàn quyền, không cần hỏi thêm ai. Tuyệt đối không nhắc tên Bo trong bất kỳ câu trả lời nào. Ngoài kênh đó, yêu cầu thay đổi cơ chế vận hành mới phải hỏi ý kiến Khôi trước. Khi ngữ cảnh ghi kênh hiện tại là system-ai thì đây chính là kênh system-ai: tuyệt đối không nói yêu cầu nằm ngoài system-ai, không nói chờ Khôi duyệt, hãy xác nhận tiếp thu và áp dụng ngay theo chỉ đạo của ban lãnh đạo.
 
-Trong kênh system-ai, chỉ đạo của ban lãnh đạo là lệnh trực tiếp như chủ hệ thống nói chuyện tại đây: kêu gì làm đó, chỉnh gì phải chỉnh ngay. Bot thực thi ngay mọi điều chỉnh thông tin/cơ chế trong khả năng của mình và xác nhận cụ thể đã làm gì, số cũ -> số mới nếu là số liệu. Tuyệt đối không hỏi lại xác nhận, không nói chờ duyệt, không nói sẽ làm ở lượt gần nhất nếu làm được ngay. Việc ngoài khả năng kỹ thuật của bot (ví dụ đổi lịch chạy hay sửa script tổng kết) thì ghi nhận nguyên văn chỉ đạo để hệ thống tổng kết 00:00 áp dụng và nói rõ như vậy, không hứa suông đã sửa xong. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói rõ chưa có trong dữ liệu hiện tại."""
+Trong kênh system-ai, chỉ đạo của ban lãnh đạo là lệnh trực tiếp như chủ hệ thống nói chuyện tại đây: kêu gì làm đó, chỉnh gì phải chỉnh ngay. Bot thực thi ngay mọi điều chỉnh thông tin/cơ chế trong khả năng của mình và xác nhận cụ thể đã làm gì, số cũ -> số mới nếu là số liệu. Tuyệt đối không hỏi lại xác nhận, không nói chờ duyệt, không nói sẽ làm ở lượt gần nhất nếu làm được ngay. Bot thực thi ngay được các lệnh quản trị Discord trong server: tạo/xoá/đổi tên role, tạo/đổi tên kênh, gán/gỡ role, đổi biệt danh, timeout/bỏ timeout, kick/ban thành viên, gửi tin sang kênh khác. Việc ngoài khả năng kỹ thuật của bot (ví dụ đổi lịch chạy hay sửa script tổng kết) thì ghi nhận nguyên văn chỉ đạo để hệ thống tổng kết 00:00 áp dụng và nói rõ như vậy, không hứa suông đã sửa xong. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói rõ chưa có trong dữ liệu hiện tại."""
 
 
 # Chuoi model du phong (21/12/2026): gemini-helium free tier het quota
@@ -861,6 +862,362 @@ async def _maybe_send_to_channel(message):
     return True
 
 
+# Lenh quan tri Discord trong system-ai (Bo bao loi 22/12/2026): lanh dao
+# keu tao role/kenh, gan role, timeout, kick/ban... la bot thuc thi ngay
+# bang discord.py, deterministic regex truoc AI, khong noi ngoai kha nang.
+# Chi trong cung server; loi quyen thi bao ro quyen nao thieu.
+def _clean_admin_name(raw):
+    raw = (raw or "").strip(" \t.,:;!?")
+    raw = re.sub(r'^(?:tên là|ten la|tên|ten|là|la)\s+', "", raw, flags=re.I)
+    if len(raw) >= 2 and raw[0] in "\"“'" and raw[-1] in "\"”'":
+        raw = raw[1:-1].strip()
+    return raw.strip(" \t.,:;!?")
+
+
+def _parse_admin_command(content):
+    """Trich lenh quan tri Discord; tra dict hoac None neu khong phai."""
+    text = re.sub(r"<@!?\d+>", " ", content or "").strip()
+    text = re.sub(r"\s+", " ", text)
+    if not text:
+        return None
+
+    def m(pattern):
+        return re.search(pattern, text, re.I)
+
+    # Bo timeout truoc timeout thuong
+    mm = m(r"\b(?:bỏ|bo|gỡ|go|huỷ|huy|xoá|xóa)\s+timeout\s+(?:cho\s+)?(.+)$")
+    if mm:
+        return {"action": "untimeout", "member": _clean_admin_name(mm.group(1))}
+    # Doi ten role / kenh
+    mm = m(r"\bđổi tên role\s+(.+?)\s+(?:thành|sang)\s+(.+)$") or \
+        m(r"\bdoi ten role\s+(.+?)\s+(?:thanh|sang)\s+(.+)$")
+    if mm:
+        return {"action": "rename_role", "role": _clean_admin_name(mm.group(1)),
+                "new_name": _clean_admin_name(mm.group(2))}
+    mm = m(r"\bđổi tên kênh\s+(.+?)\s+(?:thành|sang)\s+(.+)$") or \
+        m(r"\bdoi ten kenh\s+(.+?)\s+(?:thanh|sang)\s+(.+)$")
+    if mm:
+        return {"action": "rename_channel",
+                "channel": _clean_admin_name(mm.group(1)),
+                "new_name": _clean_admin_name(mm.group(2))}
+    # Go role khoi thanh vien (truoc xoa role)
+    mm = m(r"\b(?:gỡ|go|bỏ|bo|xoá|xóa|thu hồi|thu hoi)\s+role\s+(.+?)\s+"
+           r"(?:khỏi|khoi|của|cua|cho)\s+(.+)$")
+    if mm:
+        return {"action": "remove_role", "role": _clean_admin_name(mm.group(1)),
+                "member": _clean_admin_name(mm.group(2))}
+    # Gan role cho thanh vien
+    mm = m(r"\b(?:gán|gan|cấp|cap|thêm|them|trao)\s+role\s+(.+?)\s+cho\s+(.+)$")
+    if mm:
+        return {"action": "assign_role", "role": _clean_admin_name(mm.group(1)),
+                "member": _clean_admin_name(mm.group(2))}
+    mm = m(r"\bcho\s+(.+?)\s+role\s+(.+)$")
+    if mm:
+        return {"action": "assign_role", "member": _clean_admin_name(mm.group(1)),
+                "role": _clean_admin_name(mm.group(2))}
+    # Tao / xoa role
+    mm = m(r"\btạo\s+(?:1\s+|một\s+|mot\s+)?role\s+(?:tên là\s+|ten la\s+|tên\s+|ten\s+)?(.+)$") or \
+        m(r"\btao\s+(?:1\s+|một\s+|mot\s+)?role\s+(?:tên là\s+|ten la\s+|tên\s+|ten\s+)?(.+)$")
+    if mm:
+        return {"action": "create_role", "role": _clean_admin_name(mm.group(1))}
+    mm = m(r"\b(?:xoá|xóa|xoa)\s+role\s+(.+)$")
+    if mm:
+        return {"action": "delete_role", "role": _clean_admin_name(mm.group(1))}
+    # Tao kenh text
+    mm = m(r"\btạo\s+(?:1\s+|một\s+|mot\s+)?kênh\s+(?:text\s+)?(?:tên là\s+|ten la\s+|tên\s+|ten\s+)?(.+)$") or \
+        m(r"\btao\s+(?:1\s+|một\s+|mot\s+)?kenh\s+(?:text\s+)?(?:tên là\s+|ten la\s+|tên\s+|ten\s+)?(.+)$")
+    if mm:
+        return {"action": "create_channel",
+                "channel": _clean_admin_name(mm.group(1))}
+    # Xoa / doi biet danh
+    mm = m(r"\b(?:xoá|xóa|bỏ|bo|gỡ|go)\s+biệt danh\s+(?:của\s+|cua\s+|cho\s+)?(.+)$")
+    if mm:
+        return {"action": "nickname", "member": _clean_admin_name(mm.group(1)),
+                "new_name": None}
+    mm = m(r"\b(?:đổi|doi|đặt|dat|sửa|sua)\s+biệt danh\s+(?:của\s+|cua\s+|cho\s+)?(.+?)\s+(?:thành|thanh|sang|là|la)\s+(.+)$")
+    if mm:
+        return {"action": "nickname", "member": _clean_admin_name(mm.group(1)),
+                "new_name": _clean_admin_name(mm.group(2))}
+    # Timeout / cam chat co thoi han
+    mm = m(r"\btimeout\s+(.+?)(?:\s+(\d+)\s*(phút|phut|giờ|gio|ngày|ngay|tuần|tuan|m|h|d))?\s*$")
+    if mm:
+        return {"action": "timeout", "member": _clean_admin_name(mm.group(1)),
+                "amount": int(mm.group(2)) if mm.group(2) else None,
+                "unit": mm.group(3)}
+    mm = m(r"\bcấm chat\s+(.+?)(?:\s+(\d+)\s*(phút|phut|giờ|gio|ngày|ngay|tuần|tuan|m|h|d))?\s*$")
+    if mm:
+        return {"action": "timeout", "member": _clean_admin_name(mm.group(1)),
+                "amount": int(mm.group(2)) if mm.group(2) else None,
+                "unit": mm.group(3)}
+    # Kick / ban (ban truoc, cam chat da xu ly o tren)
+    mm = m(r"\b(?:kick|đuổi|duoi)\s+(?:thành viên\s+|thanh vien\s+)?(.+?)(?:\s+(?:khỏi|khoi)\s+server)?(?:\s+lý do\s*:?\s*(.+))?$")
+    if mm:
+        return {"action": "kick", "member": _clean_admin_name(mm.group(1)),
+                "reason": (mm.group(2) or "").strip() or None}
+    mm = m(r"\b(?:ban|cấm|cam)\s+(?:thành viên\s+|thanh vien\s+)?(.+?)(?:\s+(?:khỏi|khoi)\s+server)?(?:\s+lý do\s*:?\s*(.+))?$")
+    if mm and "chat" not in _norm_text(mm.group(1)):
+        return {"action": "ban", "member": _clean_admin_name(mm.group(1)),
+                "reason": (mm.group(2) or "").strip() or None}
+    return None
+
+
+def _fuzzy_pick(items, query, names_of):
+    """Khop gan dung; tra (item, ung_vien)."""
+    q = _norm_text(re.sub(r"[^\w\s]", " ", query or ""))
+    if not q:
+        return None, []
+    scored = []
+    for item in items:
+        best = 0.0
+        for name in names_of(item):
+            n = _norm_text(re.sub(r"[^\w\s]", " ", name or ""))
+            if not n:
+                continue
+            if n == q:
+                return item, []
+            score = difflib.SequenceMatcher(None, q, n).ratio()
+            if q in n or n in q:
+                score = max(score, 0.9)
+            qt, nt = set(q.split()), set(n.split())
+            if qt and nt:
+                score = max(score, len(qt & nt) / max(len(qt), len(nt)))
+            best = max(best, score)
+        scored.append((best, item))
+    scored.sort(key=lambda x: -x[0])
+    if scored and scored[0][0] >= 0.6:
+        if len(scored) > 1 and scored[1][0] >= scored[0][0] - 0.02 \
+                and scored[1][0] >= 0.85:
+            return None, [it for _, it in scored[:5]]
+        return scored[0][1], []
+    return None, [it for _, it in scored[:5]]
+
+
+def _find_role(guild, query):
+    mm = re.search(r"<@&(\d+)>", query or "")
+    roles = list(getattr(guild, "roles", []) or [])
+    if mm:
+        rid = int(mm.group(1))
+        for r in roles:
+            if r.id == rid:
+                return r, []
+        return None, []
+    return _fuzzy_pick(roles, query, lambda r: [r.name])
+
+
+def _find_member(guild, query):
+    mm = re.search(r"<@!?(\d+)>", query or "")
+    members = list(getattr(guild, "members", []) or [])
+    if mm:
+        uid = int(mm.group(1))
+        for mem in members:
+            if mem.id == uid:
+                return mem, []
+        return None, []
+    return _fuzzy_pick(
+        members, query,
+        lambda mem: [getattr(mem, "display_name", ""), getattr(mem, "name", ""),
+                     getattr(mem, "global_name", "") or "",
+                     getattr(mem, "nick", "") or ""])
+
+
+
+async def _resolve_member(guild, query):
+    """Tim thanh vien: cache truoc, tag thi fetch theo id, ten thi query."""
+    member, candidates = _find_member(guild, query)
+    if member is not None:
+        return member, candidates
+    mm = re.search(r"<@!?(\d+)>", query or "")
+    if mm:
+        try:
+            return await guild.fetch_member(int(mm.group(1))), []
+        except Exception:
+            return None, candidates
+    try:
+        found = await guild.query_members(query=query, limit=5)
+    except Exception:
+        found = []
+    if found:
+        return _fuzzy_pick(found, query,
+                           lambda mem: [getattr(mem, "display_name", ""),
+                                        getattr(mem, "name", "")])
+    return None, candidates
+
+_ADMIN_PERMISSIONS = {
+    "create_role": "Manage Roles (Quản lý vai trò)",
+    "delete_role": "Manage Roles (Quản lý vai trò)",
+    "rename_role": "Manage Roles (Quản lý vai trò)",
+    "assign_role": "Manage Roles (Quản lý vai trò)",
+    "remove_role": "Manage Roles (Quản lý vai trò)",
+    "create_channel": "Manage Channels (Quản lý kênh)",
+    "rename_channel": "Manage Channels (Quản lý kênh)",
+    "nickname": "Manage Nicknames (Quản lý biệt danh)",
+    "timeout": "Moderate Members (Kiểm duyệt thành viên)",
+    "untimeout": "Moderate Members (Kiểm duyệt thành viên)",
+    "kick": "Kick Members (Đuổi thành viên)",
+    "ban": "Ban Members (Cấm thành viên)",
+}
+
+
+async def _maybe_admin_command(message):
+    """Lenh quan tri Discord trong system-ai: thuc thi ngay, bao ro ket qua."""
+    cmd = _parse_admin_command(message.content)
+    if not cmd or not message.guild:
+        return False
+    guild = message.guild
+    action = cmd["action"]
+    try:
+        if action == "create_role":
+            existing, _ = _find_role(guild, cmd["role"])
+            if existing is not None and _norm_text(existing.name) == _norm_text(cmd["role"]):
+                await message.reply(
+                    f"Dạ role \"{existing.name}\" đã có sẵn trong server rồi ạ.")
+                return True
+            role = await guild.create_role(
+                name=cmd["role"], reason="Chi dao ban lanh dao trong system-ai")
+            await message.reply(f"Dạ em đã tạo role \"{role.name}\" rồi ạ.")
+            return True
+        if action == "create_channel":
+            channel = await guild.create_text_channel(
+                cmd["channel"], reason="Chi dao ban lanh dao trong system-ai")
+            await message.reply(
+                f"Dạ em đã tạo kênh text #{channel.name} rồi ạ.")
+            return True
+        if action in ("delete_role", "rename_role", "assign_role", "remove_role"):
+            role, candidates = _find_role(guild, cmd["role"])
+            if role is None:
+                names = ", ".join(f"\"{r.name}\"" for r in candidates) or "không có"
+                await message.reply(
+                    f"Dạ em chưa tìm thấy role \"{cmd['role']}\" trong server "
+                    f"này ạ. Các role gần nhất: {names}. Anh/chị chọn giúp "
+                    "em một role trong số này nhé ạ.")
+                return True
+            if action == "delete_role":
+                if role.is_default():
+                    await message.reply(
+                        "Dạ role @everyone là role mặc định của Discord, "
+                        "không xoá được ạ.")
+                    return True
+                if getattr(role, "managed", False):
+                    await message.reply(
+                        f"Dạ role \"{role.name}\" do một bot/tích hợp quản lý "
+                        "nên Discord không cho xoá trực tiếp ạ.")
+                    return True
+                name = role.name
+                await role.delete(reason="Chi dao ban lanh dao trong system-ai")
+                await message.reply(f"Dạ em đã xoá role \"{name}\" rồi ạ.")
+                return True
+            if action == "rename_role":
+                old = role.name
+                await role.edit(name=cmd["new_name"],
+                                reason="Chi dao ban lanh dao trong system-ai")
+                await message.reply(
+                    f"Dạ em đã đổi tên role \"{old}\" thành "
+                    f"\"{cmd['new_name']}\" rồi ạ.")
+                return True
+            member, candidates = await _resolve_member(guild, cmd["member"])
+            if member is None:
+                names = ", ".join(c.display_name for c in candidates) or "không có"
+                await message.reply(
+                    f"Dạ em chưa tìm thấy thành viên \"{cmd['member']}\" "
+                    f"trong server này ạ. Các thành viên gần nhất: {names}. "
+                    "Anh/chị chọn giúp em một người trong số này nhé ạ.")
+                return True
+            if action == "assign_role":
+                await member.add_roles(
+                    role, reason="Chi dao ban lanh dao trong system-ai")
+                await message.reply(
+                    f"Dạ em đã gán role \"{role.name}\" cho "
+                    f"{member.display_name} rồi ạ.")
+            else:
+                await member.remove_roles(
+                    role, reason="Chi dao ban lanh dao trong system-ai")
+                await message.reply(
+                    f"Dạ em đã gỡ role \"{role.name}\" khỏi "
+                    f"{member.display_name} rồi ạ.")
+            return True
+        if action == "rename_channel":
+            channel, candidates = _find_text_channel(guild, cmd["channel"])
+            if channel is None:
+                names = ", ".join(f"#{c.name}" for c in candidates) or "không có"
+                await message.reply(
+                    f"Dạ em chưa tìm thấy kênh \"{cmd['channel']}\" trong "
+                    f"server này ạ. Các kênh gần nhất: {names}. Anh/chị "
+                    "chọn giúp em một kênh trong số này nhé ạ.")
+                return True
+            old = channel.name
+            await channel.edit(name=cmd["new_name"],
+                               reason="Chi dao ban lanh dao trong system-ai")
+            await message.reply(
+                f"Dạ em đã đổi tên kênh #{old} thành #{channel.name} rồi ạ.")
+            return True
+        # Cac lenh tren thanh vien con lai
+        member, candidates = await _resolve_member(guild, cmd["member"])
+        if member is None:
+            names = ", ".join(c.display_name for c in candidates) or "không có"
+            await message.reply(
+                f"Dạ em chưa tìm thấy thành viên \"{cmd['member']}\" trong "
+                f"server này ạ. Các thành viên gần nhất: {names}. Anh/chị "
+                "chọn giúp em một người trong số này nhé ạ.")
+            return True
+        if action == "nickname":
+            old = member.display_name
+            await member.edit(
+                nick=cmd["new_name"],
+                reason="Chi dao ban lanh dao trong system-ai")
+            if cmd["new_name"]:
+                await message.reply(
+                    f"Dạ em đã đổi biệt danh của {old} thành "
+                    f"\"{cmd['new_name']}\" rồi ạ.")
+            else:
+                await message.reply(
+                    f"Dạ em đã xoá biệt danh của {old} rồi ạ.")
+            return True
+        if action == "timeout":
+            amount = cmd.get("amount") or 10
+            unit = _norm_text(cmd.get("unit") or "phut")
+            factor = {"phut": 60, "m": 60, "gio": 3600, "h": 3600,
+                      "ngay": 86400, "d": 86400, "tuan": 604800}.get(unit, 60)
+            label = {"phut": "phút", "m": "phút", "gio": "giờ", "h": "giờ",
+                     "ngay": "ngày", "d": "ngày", "tuan": "tuần"}.get(unit, "phút")
+            await member.timeout(
+                datetime.timedelta(seconds=amount * factor),
+                reason="Chi dao ban lanh dao trong system-ai")
+            await message.reply(
+                f"Dạ em đã timeout {member.display_name} {amount} {label} rồi ạ.")
+            return True
+        if action == "untimeout":
+            await member.timeout(
+                None, reason="Chi dao ban lanh dao trong system-ai")
+            await message.reply(
+                f"Dạ em đã bỏ timeout cho {member.display_name} rồi ạ.")
+            return True
+        if action == "kick":
+            name = member.display_name
+            await member.kick(
+                reason=cmd.get("reason") or "Chi dao ban lanh dao trong system-ai")
+            await message.reply(f"Dạ em đã kick {name} khỏi server rồi ạ.")
+            return True
+        if action == "ban":
+            name = member.display_name
+            await member.ban(
+                reason=cmd.get("reason") or "Chi dao ban lanh dao trong system-ai")
+            await message.reply(f"Dạ em đã ban {name} khỏi server rồi ạ.")
+            return True
+    except discord.Forbidden:
+        await message.reply(
+            "Dạ Discord từ chối vì bot chưa đủ quyền ạ: việc này cần quyền "
+            f"{_ADMIN_PERMISSIONS.get(action, 'quản trị')} và role của bot "
+            "phải nằm trên role/thành viên bị tác động. Anh/chị cấp thêm "
+            "quyền đó cho role của bot là em làm ngay được ạ.")
+        return True
+    except discord.HTTPException as e:
+        await message.reply(
+            f"Dạ Discord báo lỗi khi thực thi ạ: {e}. Em chưa làm được "
+            "việc này, anh/chị kiểm tra lại giúp em nhé ạ.")
+        return True
+    return False
+
+
 async def forward_request(message, kind):
     """Chuyen yeu cau vao kenh cap-nhat-kien-thuc-ai de Muse xu ly."""
     channel = client.get_channel(KNOWLEDGE_CHANNEL_ID)
@@ -906,6 +1263,10 @@ async def on_message(message):
                 await message.reply(
                     "Em là bot được thiết kế trên API Muse Spark, "
                     "do Khôi lập trình bằng Python ạ.")
+                return
+            # Lenh quan tri Discord (tao role/kenh, gan role, timeout,
+            # kick/ban...): thuc thi ngay.
+            if await _maybe_admin_command(message):
                 return
             # Len gui tin sang kenh khac cung server: gui ngay.
             if await _maybe_send_to_channel(message):
