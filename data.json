@@ -1,0 +1,179 @@
+{
+  "staff": {
+    "server": "STAFF COMMUNITY",
+    "data_through": "20/12/2026",
+    "people": [
+      {
+        "name": "Patrick Jane",
+        "group": "Helper",
+        "kpi": 59,
+        "help_month": 112,
+        "support_total": 6
+      },
+      {
+        "name": "Wiliam Tuong",
+        "group": "Helper",
+        "kpi": 59,
+        "help_month": 157,
+        "support_total": 68
+      },
+      {
+        "name": "Vo Tien",
+        "group": "Helper",
+        "kpi": 57,
+        "help_month": 187,
+        "support_total": 32
+      },
+      {
+        "name": "Luon Dung",
+        "group": "Advisors",
+        "kpi": 47,
+        "help_month": 200,
+        "support_total": 88
+      },
+      {
+        "name": "Erliing Haaland",
+        "group": "Support",
+        "kpi": 32,
+        "help_month": 320,
+        "support_total": 18
+      },
+      {
+        "name": "Kiser Maxter",
+        "group": "Support",
+        "kpi": 29,
+        "help_month": 118,
+        "support_total": 11
+      },
+      {
+        "name": "Hien Phuong",
+        "group": "Helper",
+        "kpi": 25,
+        "help_month": 153,
+        "support_total": 3
+      },
+      {
+        "name": "Nguyen akasi",
+        "group": "Helper",
+        "kpi": 25,
+        "help_month": 150,
+        "support_total": 4
+      },
+      {
+        "name": "Hatsune Miku",
+        "group": "Advisors",
+        "kpi": 21,
+        "help_month": 214,
+        "support_total": 0
+      }
+    ]
+  },
+  "taxi": {
+    "server": "TAXI COMPANY",
+    "data_through": "20/12/2026",
+    "people": [
+      {
+        "name": "Luon Dung",
+        "rank": 10,
+        "days": 94
+      },
+      {
+        "name": "Quoc Ky",
+        "rank": 4,
+        "days": 24
+      },
+      {
+        "name": "Luongnhat Khang",
+        "rank": 2,
+        "days": 16
+      },
+      {
+        "name": "Darius Invasion",
+        "rank": 2,
+        "days": 16
+      },
+      {
+        "name": "Wiliiam Minh",
+        "rank": 2,
+        "days": 10
+      },
+      {
+        "name": "Nguyen Siu Xin",
+        "rank": 2,
+        "days": 3
+      },
+      {
+        "name": "Son Martin",
+        "rank": 2,
+        "days": 3
+      },
+      {
+        "name": "Daniel Triet",
+        "rank": 1,
+        "days": 8
+      },
+      {
+        "name": "Nguyen Cong Tai",
+        "rank": 1,
+        "days": 8
+      },
+      {
+        "name": "Thomas Duy",
+        "rank": 1,
+        "days": 6
+      },
+      {
+        "name": "Tran Van Thai",
+        "rank": 1,
+        "days": 4
+      },
+      {
+        "name": "LeDai Luong",
+        "rank": 1,
+        "days": 3
+      },
+      {
+        "name": "Vu Viet Duc",
+        "rank": 1,
+        "days": 3
+      },
+      {
+        "name": "Dinh Thanh Dat",
+        "rank": 0,
+        "days": 5
+      },
+      {
+        "name": "Sibachao Pawpaw",
+        "rank": 0,
+        "days": 4
+      },
+      {
+        "name": "Lanh Vy",
+        "rank": 0,
+        "days": 1
+      }
+    ],
+    "last_attendance": {
+      "date": "20/12/2026",
+      "worked": [
+        "wiliiam Minh",
+        "Dinh Thanh Dat",
+        "Sibachao Pawpaw",
+        "Tran Van Thai",
+        "Thomas Duy",
+        "Nguyen Cong Tai",
+        "Lanh Vy",
+        "Daniel triet"
+      ],
+      "not_worked": [
+        "Hiep skullss",
+        "LeDai Luong"
+      ],
+      "leave": [
+        "NguyenSiu Sin",
+        "LuongNhat Khang",
+        "Vu Viet Duc"
+      ]
+    }
+  }
+}

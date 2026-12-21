@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import threading
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -55,6 +56,39 @@ async def on_ready():
 
 
 
+DATA_URL = os.environ.get(
+    "BOT_DATA_URL",
+    "https://raw.githubusercontent.com/tkhoinguyen007-wq/staff-bot-render/main/data.json").strip()
+GUILD_DATA_KEY = {839068579558457354: "staff", 1279343270790565898: "taxi"}
+_data_cache = {"at": 0.0, "data": None}
+
+
+def _load_bot_data():
+    """Tai data.json tu repo (cache 5 phut); loi thi tra cache cu/None."""
+    now = time.time()
+    if _data_cache["data"] is not None and now - _data_cache["at"] < 300:
+        return _data_cache["data"]
+    try:
+        req = urllib.request.Request(DATA_URL, headers={"User-Agent": "STAFF-BOT"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            _data_cache["data"] = json.loads(resp.read().decode("utf-8"))
+        _data_cache["at"] = now
+    except Exception as e:
+        print(f"Loi tai data.json: {type(e).__name__}: {e}", flush=True)
+    return _data_cache["data"]
+
+
+def _data_context(guild_id):
+    data = _load_bot_data()
+    key = GUILD_DATA_KEY.get(guild_id)
+    if not data or not key or key not in data:
+        return ""
+    return ("\n\n[Dữ liệu hiện tại của server này, cập nhật đến hết "
+            + str(data[key].get("data_through")) + " — chỉ trả lời số liệu "
+            "có trong dữ liệu này, không bịa, không nhắc server khác:\n"
+            + json.dumps(data[key], ensure_ascii=False) + "]")
+
+
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 AI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-helium").strip()
 
@@ -67,13 +101,13 @@ Hai server STAFF COMMUNITY và TAXI COMPANY là hai tổ chức riêng lẻ, kh�
 Khi người dùng đưa yêu cầu điều chỉnh, hãy xác nhận cụ thể bạn đã hiểu và sẽ làm gì, hỏi lại nếu chưa rõ, đừng hứa những việc ngoài khả năng. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói sẽ kiểm tra trong lượt xử lý gần nhất."""
 
 
-def _call_ai(messages):
+def _call_ai(messages, guild_id=None):
     contents = []
     for m in messages:
         role = "model" if m["role"] == "assistant" else "user"
         contents.append({"role": role, "parts": [{"text": m["content"]}]})
     body = json.dumps({
-        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT + _data_context(guild_id)}]},
         "contents": contents,
         # maxOutputTokens tinh ca thinking tokens: de 2000 thi thinking HIGH
         # co the an het tran va tra ve rong/cut, bot roi ve cau khuon mau.
@@ -114,10 +148,13 @@ async def ai_reply(message):
     except discord.DiscordException:
         pass
     history.reverse()
-    history.append({"role": "user", "content": message.content[:2000]})
+    guild_name = message.guild.name if message.guild else ""
+    history.append({"role": "user",
+                    "content": f"[Server hiện tại: {guild_name}] " + message.content[:2000]})
     try:
         async with message.channel.typing():
-            text = await asyncio.to_thread(_call_ai, history)
+            text = await asyncio.to_thread(
+                _call_ai, history, message.guild.id if message.guild else None)
         return text[:1900] if text else None
     except Exception as e:
         print(f"Loi AI: {type(e).__name__}: {e}", flush=True)
