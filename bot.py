@@ -739,6 +739,128 @@ async def _maybe_apply_fix(message, server_key):
     return True
 
 
+
+# Gui tin sang kenh khac trong cung server theo lenh system-ai
+# (Bo bao loi 22/12/2026): lanh dao keu vao kenh X nhan "..." thi bot
+# gui ngay, khong noi ngoai kha nang. Trich xuat deterministic, khong AI.
+_SEND_VERBS = r"(?:chat|nhắn|nhan|gửi|gui|nói|noi|đăng|dang|thông báo|thong bao)"
+
+
+def _parse_send_command(content):
+    """Trich (ten_kenh, noi_dung) tu lenh gui tin sang kenh khac.
+
+    Mau: "vao kenh X va chat \"...\"", "sang kenh X nhan ...",
+    "dang vao kenh X noi dung ...", kenh tag <#id>. Tra None neu khong
+    phai lenh gui tin.
+    """
+    text = re.sub(r"<@!?\d+>", " ", content or "").strip()
+    if not text:
+        return None
+    # Kenh duoc tag truc tiep <#id>
+    m = re.search(r"<#(\d+)>", text)
+    if m:
+        rest = text[m.end():]
+        vm = re.search(rf"\b{_SEND_VERBS}\b\s*(?:nội dung|noi dung)?\s*:?\s*(.+)$",
+                       rest, re.I | re.S)
+        if vm:
+            return ("#" + m.group(1), _clean_send_content(vm.group(1)))
+        q = re.search(r'["“](.+?)["”]', rest, re.S)
+        if q:
+            return ("#" + m.group(1), q.group(1).strip())
+        return None
+    # vao/sang/qua kenh X (va/roi) <verb> noi dung
+    m = re.search(
+        rf"\b(?:vào|vao|sang|qua)\s+(?:kênh|kenh)?\s*(.+?)\s+"
+        rf"(?:và|va|rồi|roi)?\s*{_SEND_VERBS}\b\s*"
+        rf"(?:nội dung|noi dung)?\s*:?\s*(.+)$",
+        text, re.I | re.S)
+    if m:
+        return (m.group(1).strip(" .,:;"), _clean_send_content(m.group(2)))
+    # dang/gui/nhan vao kenh X noi dung ...
+    m = re.search(
+        rf"\b{_SEND_VERBS}\s+(?:vào|vao|sang|qua)?\s*(?:kênh|kenh)\s+"
+        rf"(.+?)\s+(?:nội dung|noi dung|:|là|la)\s*:?\s*(.+)$",
+        text, re.I | re.S)
+    if m:
+        return (m.group(1).strip(" .,:;"), _clean_send_content(m.group(2)))
+    # dang/gui/nhan vao kenh X "..." (noi dung trong ngoac kep)
+    m = re.search(
+        rf"\b{_SEND_VERBS}\s+(?:vào|vao|sang|qua)?\s*(?:kênh|kenh)\s+"
+        rf'(.+?)\s+["“](.+?)["”]\s*$',
+        text, re.I | re.S)
+    if m:
+        return (m.group(1).strip(" .,:;"), m.group(2).strip())
+    return None
+
+
+def _clean_send_content(raw):
+    raw = (raw or "").strip()
+    q = re.search(r'["“](.+?)["”]', raw, re.S)
+    if q:
+        return q.group(1).strip()
+    return raw.strip(' "')
+
+
+def _norm_channel_name(name):
+    """Bo emoji/ky tu trang tri, bo dau, de khop ten kenh gan dung."""
+    t = _norm_text(name)
+    t = re.sub(r"[^a-z0-9]+", " ", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def _find_text_channel(guild, query):
+    """Tim kenh text trong guild khop ten gan dung; tra (kenh, ung_vien)."""
+    channels = list(getattr(guild, "text_channels", []) or [])
+    if query.startswith("#") and query[1:].isdigit():
+        cid = int(query[1:])
+        for ch in channels:
+            if ch.id == cid:
+                return ch, []
+        return None, []
+    q = _norm_channel_name(query)
+    if not q:
+        return None, []
+    scored = []
+    for ch in channels:
+        name = _norm_channel_name(ch.name)
+        if name == q:
+            return ch, []
+        score = difflib.SequenceMatcher(None, q, name).ratio()
+        if q in name or name in q:
+            score = max(score, 0.9)
+        qt, nt = set(q.split()), set(name.split())
+        if qt and nt:
+            score = max(score, len(qt & nt) / max(len(qt), len(nt)))
+        scored.append((score, ch))
+    scored.sort(key=lambda x: -x[0])
+    if scored and scored[0][0] >= 0.6:
+        return scored[0][1], []
+    return None, [ch for _, ch in scored[:5]]
+
+
+async def _maybe_send_to_channel(message):
+    """Lenh gui tin sang kenh khac trong cung server: gui ngay."""
+    parsed = _parse_send_command(message.content)
+    if not parsed or not message.guild:
+        return False
+    query, content = parsed
+    if not content:
+        return False
+    channel, candidates = _find_text_channel(message.guild, query)
+    if channel is None:
+        names = ", ".join(f"#{c.name}" for c in candidates) or "không có"
+        await message.reply(
+            f"Dạ em chưa tìm thấy kênh \"{query}\" trong server này ạ. "
+            f"Các kênh gần nhất: {names}. Anh/chị chọn giúp em một kênh "
+            "trong số này nhé ạ.")
+        return True
+    await channel.send(content)
+    await message.reply(
+        f"Dạ em đã gửi vào kênh #{channel.name} nội dung: "
+        f"\"{content}\" ạ.")
+    return True
+
+
 async def forward_request(message, kind):
     """Chuyen yeu cau vao kenh cap-nhat-kien-thuc-ai de Muse xu ly."""
     channel = client.get_channel(KNOWLEDGE_CHANNEL_ID)
@@ -784,6 +906,9 @@ async def on_message(message):
                 await message.reply(
                     "Em là bot được thiết kế trên API Muse Spark, "
                     "do Khôi lập trình bằng Python ạ.")
+                return
+            # Len gui tin sang kenh khac cung server: gui ngay.
+            if await _maybe_send_to_channel(message):
                 return
             # Bao sua so lieu: ap ngay, khong hoi xac nhan.
             if await _maybe_apply_fix(
