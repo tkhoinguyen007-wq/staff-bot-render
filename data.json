@@ -1,27 +1,27 @@
 {
   "staff": {
     "server": "STAFF COMMUNITY",
-    "data_through": "20/12/2026",
+    "data_through": "21/12/2026",
     "people": [
       {
         "name": "Patrick Jane",
         "group": "Helper",
-        "kpi": 59,
-        "help_month": 112,
+        "kpi": 60,
+        "help_month": 121,
         "support_total": 6
       },
       {
         "name": "Wiliam Tuong",
         "group": "Helper",
-        "kpi": 59,
-        "help_month": 157,
+        "kpi": 60,
+        "help_month": 166,
         "support_total": 68
       },
       {
         "name": "Vo Tien",
         "group": "Helper",
-        "kpi": 57,
-        "help_month": 187,
+        "kpi": 58,
+        "help_month": 200,
         "support_total": 32
       },
       {
@@ -34,16 +34,23 @@
       {
         "name": "Erliing Haaland",
         "group": "Support",
-        "kpi": 32,
-        "help_month": 320,
+        "kpi": 33,
+        "help_month": 337,
         "support_total": 18
       },
       {
         "name": "Kiser Maxter",
         "group": "Support",
-        "kpi": 29,
-        "help_month": 118,
+        "kpi": 30,
+        "help_month": 133,
         "support_total": 11
+      },
+      {
+        "name": "Nguyen akasi",
+        "group": "Helper",
+        "kpi": 26,
+        "help_month": 160,
+        "support_total": 4
       },
       {
         "name": "Hien Phuong",
@@ -53,34 +60,32 @@
         "support_total": 3
       },
       {
-        "name": "Nguyen akasi",
-        "group": "Helper",
-        "kpi": 25,
-        "help_month": 150,
-        "support_total": 4
-      },
-      {
         "name": "Hatsune Miku",
         "group": "Advisors",
         "kpi": 21,
-        "help_month": 214,
+        "help_month": 223,
         "support_total": 0
       }
     ]
   },
   "taxi": {
     "server": "TAXI COMPANY",
-    "data_through": "20/12/2026",
+    "data_through": "21/12/2026",
     "people": [
       {
         "name": "Luon Dung",
         "rank": 10,
-        "days": 94
+        "days": 95
       },
       {
         "name": "Quoc Ky",
         "rank": 4,
-        "days": 24
+        "days": 25
+      },
+      {
+        "name": "Darius Invasion",
+        "rank": 2,
+        "days": 17
       },
       {
         "name": "Luongnhat Khang",
@@ -88,14 +93,14 @@
         "days": 16
       },
       {
-        "name": "Darius Invasion",
-        "rank": 2,
-        "days": 16
-      },
-      {
         "name": "Wiliiam Minh",
         "rank": 2,
-        "days": 10
+        "days": 11
+      },
+      {
+        "name": "Son Martin",
+        "rank": 2,
+        "days": 4
       },
       {
         "name": "Nguyen Siu Xin",
@@ -103,9 +108,9 @@
         "days": 3
       },
       {
-        "name": "Son Martin",
-        "rank": 2,
-        "days": 3
+        "name": "Nguyen Cong Tai",
+        "rank": 1,
+        "days": 9
       },
       {
         "name": "Daniel Triet",
@@ -113,19 +118,14 @@
         "days": 8
       },
       {
-        "name": "Nguyen Cong Tai",
-        "rank": 1,
-        "days": 8
-      },
-      {
         "name": "Thomas Duy",
         "rank": 1,
-        "days": 6
+        "days": 7
       },
       {
         "name": "Tran Van Thai",
         "rank": 1,
-        "days": 4
+        "days": 5
       },
       {
         "name": "LeDai Luong",
@@ -140,7 +140,7 @@
       {
         "name": "Dinh Thanh Dat",
         "rank": 0,
-        "days": 5
+        "days": 6
       },
       {
         "name": "Sibachao Pawpaw",
@@ -150,29 +150,28 @@
       {
         "name": "Lanh Vy",
         "rank": 0,
-        "days": 1
+        "days": 2
       }
     ],
     "last_attendance": {
-      "date": "20/12/2026",
+      "date": "21/12/2026",
       "worked": [
-        "wiliiam Minh",
-        "Dinh Thanh Dat",
-        "Sibachao Pawpaw",
-        "Tran Van Thai",
-        "Thomas Duy",
-        "Nguyen Cong Tai",
         "Lanh Vy",
-        "Daniel triet"
+        "Thomas Duy",
+        "wiliiam Minh",
+        "Tran Van Thai",
+        "Dinh Thanh Dat",
+        "Nguyen Cong Tai"
       ],
       "not_worked": [
-        "Hiep skullss",
-        "LeDai Luong"
+        "Daniel triet",
+        "Vu Viet Duc",
+        "Sibachao Pawpaw"
       ],
       "leave": [
         "NguyenSiu Sin",
         "LuongNhat Khang",
-        "Vu Viet Duc"
+        "LeDai Luong"
       ]
     }
   }
