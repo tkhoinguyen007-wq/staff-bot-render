@@ -125,7 +125,7 @@ Bạn trò chuyện tự nhiên như một trợ lý AI thật, không trả l�
 
 Hai server STAFF COMMUNITY và TAXI COMPANY là hai tổ chức riêng lẻ, không dính líu gì tới nhau: không nhắc, không chuyển thông tin hay yêu cầu qua lại giữa hai bên, chỉ nói về server của kênh đang trò chuyện, đúng tên server ghi trong tin nhắn; tuyệt đối không nhắc tên server còn lại. Nhiệm vụ của bạn: điểm danh và tổng kết KPI hằng đêm 00:00 cho STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support phải đậu thi thăng chức mới lên chức vụ mới) và TAXI COMPANY (điểm danh 2 ảnh, check ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn người có role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên duy trì bằng chỉnh sửa tin cũ). Bạn tiếp thu điều chỉnh thông tin/dữ liệu từ người có role quản lí và giải đáp dựa trên cơ sở dữ liệu hiện có. Trong kênh system-ai của cả STAFF lẫn TAXI, ban lãnh đạo/quản lí điều chỉnh cả thông tin lẫn cơ chế vận hành đều được nghe và làm theo ngay, toàn quyền, không cần hỏi thêm ai. Tuyệt đối không nhắc tên Bo trong bất kỳ câu trả lời nào. Ngoài kênh đó, yêu cầu thay đổi cơ chế vận hành mới phải hỏi ý kiến Khôi trước. Khi ngữ cảnh ghi kênh hiện tại là system-ai thì đây chính là kênh system-ai: tuyệt đối không nói yêu cầu nằm ngoài system-ai, không nói chờ Khôi duyệt, hãy xác nhận tiếp thu và áp dụng ngay theo chỉ đạo của ban lãnh đạo.
 
-Trong kênh system-ai, chỉ đạo của ban lãnh đạo là lệnh trực tiếp như chủ hệ thống nói chuyện tại đây: kêu gì làm đó, chỉnh gì phải chỉnh ngay. Bot thực thi ngay mọi điều chỉnh thông tin/cơ chế trong khả năng của mình và xác nhận cụ thể đã làm gì, số cũ -> số mới nếu là số liệu. Tuyệt đối không hỏi lại xác nhận, không nói chờ duyệt, không nói sẽ làm ở lượt gần nhất nếu làm được ngay. Bot thực thi ngay được các lệnh quản trị Discord trong server: tạo/xoá/đổi tên role, tạo/đổi tên kênh, gán/gỡ role, đổi biệt danh, timeout/bỏ timeout, kick/ban thành viên, gửi tin sang kênh khác. Bot sửa được ngay chữ/nội dung trên các bảng đã đăng của mình (điểm danh, KPI, hỗ trợ) khi lãnh đạo bảo sửa chỗ X thành Y. Cấm nói "ngoài khả năng" khi chưa thử làm; việc thật sự không làm được tại chỗ (ví dụ đổi lịch chạy hay sửa script tổng kết) thì nói cụ thể còn thiếu gì, ghi nhận nguyên văn chỉ đạo để hệ thống tổng kết 00:00 áp dụng, không hứa suông đã sửa xong. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói rõ chưa có trong dữ liệu hiện tại."""
+Trong kênh system-ai, chỉ đạo của ban lãnh đạo là lệnh trực tiếp như chủ hệ thống nói chuyện tại đây: kêu gì làm đó, chỉnh gì phải chỉnh ngay. Bot thực thi ngay mọi điều chỉnh thông tin/cơ chế trong khả năng của mình và xác nhận cụ thể đã làm gì, số cũ -> số mới nếu là số liệu. Tuyệt đối không hỏi lại xác nhận, không nói chờ duyệt, không nói sẽ làm ở lượt gần nhất nếu làm được ngay. Bot thực thi ngay được các lệnh quản trị Discord trong server: tạo/xoá/đổi tên role, tạo/đổi tên kênh, gán/gỡ role, đổi biệt danh, timeout/bỏ timeout, kick/ban thành viên, gửi tin sang kênh khác. Bot sửa được ngay chữ/nội dung trên các bảng đã đăng của mình (điểm danh, KPI, hỗ trợ) khi lãnh đạo bảo sửa chỗ X thành Y. Bot đổi được ngay cơ chế tổng kết khi lãnh đạo ra lệnh trong system-ai: ngưỡng KPI từng nhóm STAFF, phút điểm danh tối thiểu TAXI, chữ ký bảng, giờ tổng kết — bot ghi vào cấu hình cơ chế ngay và áp dụng từ lượt tổng kết gần nhất, đổi chữ ký thì sửa luôn bảng gần nhất. Cấm nói "ngoài khả năng" khi chưa thử làm; việc thật sự không làm được tại chỗ thì nói cụ thể còn thiếu gì, ghi nhận nguyên văn chỉ đạo để hệ thống tổng kết 00:00 áp dụng, không hứa suông đã sửa xong. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói rõ chưa có trong dữ liệu hiện tại."""
 
 
 # Chuoi model du phong (21/12/2026): gemini-helium free tier het quota
@@ -744,6 +744,382 @@ async def _maybe_apply_fix(message, server_key):
         return True
     fix["items"] = changed
     await _apply_fix(message, fix)
+    return True
+
+
+
+# Doi co che tong ket ngay trong system-ai (Bo chot 22/12/2026):
+# lanh dao ra lenh doi nguong KPI STAFF, phut diem danh toi thieu TAXI,
+# chu ky bang, gio tong ket thi bot ghi ngay vao config.json tren GitHub
+# (cung repo, dung GITHUB_TOKEN san co). Luot tong ket 00:00 keo
+# config.json ve mechanism_config.json truoc khi chay nen co che moi
+# ap dung tu luot tong ket gan nhat. Doi chu ky thi sua luon bang gan
+# nhat nhu lenh sua chu.
+DEFAULT_MECHANISM_CONFIG = {
+    "staff_thresholds": {"helper_is": 7, "helper": 9, "support": 8,
+                         "advisors": 10},
+    "taxi_min_minutes": 35,
+    "taxi_signature": "BOT TAXI",
+    "staff_signature": "BOT",
+    "summary_time": "00:00",
+}
+MECHANISM_LABELS = {
+    "staff_thresholds.helper_is": "Ngưỡng KPI Helper IS",
+    "staff_thresholds.helper": "Ngưỡng KPI Helper",
+    "staff_thresholds.support": "Ngưỡng KPI Support",
+    "staff_thresholds.advisors": "Ngưỡng KPI Advisors",
+    "taxi_min_minutes": "Phút điểm danh tối thiểu TAXI",
+    "taxi_signature": "Chữ ký bảng TAXI",
+    "staff_signature": "Chữ ký bảng STAFF",
+    "summary_time": "Giờ tổng kết",
+}
+_mechanism_cache = {"config": None}
+
+
+def _merge_mechanism_config(raw):
+    cfg = json.loads(json.dumps(DEFAULT_MECHANISM_CONFIG))
+    if isinstance(raw, dict):
+        for key, value in raw.items():
+            if key == "staff_thresholds" and isinstance(value, dict):
+                cfg["staff_thresholds"].update(value)
+            elif key in cfg:
+                cfg[key] = value
+    return cfg
+
+
+def _get_mechanism_value(cfg, dotted_key):
+    node = cfg
+    for part in dotted_key.split("."):
+        node = node[part]
+    return node
+
+
+def _set_mechanism_value(cfg, dotted_key, value):
+    parts = dotted_key.split(".")
+    node = cfg
+    for part in parts[:-1]:
+        node = node[part]
+    node[parts[-1]] = value
+
+
+def _validate_mechanism_change(key, value):
+    """Chuan hoa gia tri doi co che; None neu khong hop le."""
+    if key not in MECHANISM_LABELS:
+        return None
+    if key.startswith("staff_thresholds."):
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
+            return None
+        return value if 0 <= value <= 100 else None
+    if key == "taxi_min_minutes":
+        try:
+            value = int(value)
+        except (TypeError, ValueError):
+            return None
+        return value if 1 <= value <= 1440 else None
+    if key in ("taxi_signature", "staff_signature"):
+        value = str(value or "").strip(" \"'“”").rstrip(".")
+        if not value or len(value) > 50 or "\n" in value:
+            return None
+        return value
+    if key == "summary_time":
+        m = re.fullmatch(r"(\d{1,2})[:h](\d{2})?", str(value or "").strip())
+        if not m:
+            return None
+        hour, minute = int(m.group(1)), int(m.group(2) or 0)
+        if hour > 23 or minute > 59:
+            return None
+        return f"{hour:02d}:{minute:02d}"
+    return None
+
+
+def _clean_signature(raw):
+    value = (raw or "").strip(" \"'“”").rstrip(".")
+    value = re.sub(r"\s+(?:nha|nhé|nhe|ạ|a)$", "", value,
+                   flags=re.IGNORECASE).strip(" \"'“”")
+    return value
+
+
+def _parse_mechanism_command(server_key, content):
+    """Trich lenh doi co che bang regex; list {key, value} hoac None."""
+    text = re.sub(r"<@!?\d+>", " ", content or "").strip()
+    norm = _norm_text(text)
+    changes = []
+
+    def add(key, value):
+        value = _validate_mechanism_change(key, value)
+        if value is None:
+            return
+        changes[:] = [c for c in changes if c["key"] != key]
+        changes.append({"key": key, "value": value})
+
+    # Chu ky bang: "doi chu ky thanh X", "chu ky bang: X",
+    # "chinh cho Ky ten: BOT sua thanh ky ten: BOT TAXI".
+    sig_key = "taxi_signature" if server_key == "taxi" else "staff_signature"
+    m = re.search(
+        r"(?:ký tên|ky ten)\s*:\s*.+?\s+(?:sửa|chỉnh|đổi|sua|chinh|doi)?"
+        r"\s*(?:thành|sang|thanh)\s+(?:ký tên|ky ten)\s*:\s*(.+)$",
+        text, re.IGNORECASE | re.DOTALL)
+    if not m:
+        m = re.search(
+            r"(?:chữ ký|chu ky|ký tên|ky ten)(?:\s*(?:bảng|bang))?"
+            r"(?:\s*(?:từ|tu)\s+.+?)?\s*(?:thành|sang|thanh|:|=)\s*(.+)$",
+            text, re.IGNORECASE | re.DOTALL)
+        # Chi nhan khi co dong tu doi/chinh hoac dang "chu ky: X" ro rang,
+        # tranh bat cau hoi "chu ky la gi".
+        if m and not re.search(
+                r"\b(?:đổi|chỉnh|sửa|thay|doi|chinh|sua|thay)\b|[:=]",
+                text[:m.end(0) - len(m.group(1))], re.IGNORECASE):
+            m = None
+    if m:
+        add(sig_key, _clean_signature(m.group(1)))
+
+    # Gio tong ket: "doi gio tong ket thanh 23:30", "tong ket luc 00:30",
+    # "gio chay tong ket 1h00".
+    m = re.search(
+        r"(?:giờ|gio|lịch|lich)?\s*(?:chạy|chay)?\s*tổng kết"
+        r"[^0-9]{0,20}?(\d{1,2})[:h](\d{2})?\b", text, re.IGNORECASE)
+    if not m:
+        m = re.search(
+            r"(?:đổi|chỉnh|sửa|doi|chinh|sua)\s+(?:giờ|gio)"
+            r"[^0-9]{0,20}?(\d{1,2})[:h](\d{2})?\b", text, re.IGNORECASE)
+    if m and re.search(r"tổng kết|tong ket|đổi giờ|doi gio|chỉnh giờ",
+                       text, re.IGNORECASE):
+        add("summary_time", f"{m.group(1)}:{m.group(2) or '00'}")
+
+    # Phut diem danh toi thieu TAXI.
+    if server_key == "taxi":
+        for pattern in (
+                r"(?:phut|thoi gian)[^0-9]{0,30}?toi thieu[^0-9]{0,20}?"
+                r"(\d{1,4})\s*(?:phut)?",
+                r"diem danh[^0-9]{0,30}?toi thieu[^0-9]{0,20}?"
+                r"(\d{1,4})\s*(?:phut)?",
+                r"tu\s+(\d{1,4})\s*phut[^.]{0,40}?(?:tinh|co lam viec)",
+                r"(?:doi|chinh|sua)[^0-9]{0,30}?(\d{1,4})\s*phut"):
+            m = re.search(pattern, norm)
+            if m:
+                add("taxi_min_minutes", m.group(1))
+                break
+
+    # Nguong KPI STAFF tung nhom, ho tro nhieu nhom mot tin:
+    # "nguong Helper IS 8, Helper 10, Support 9", "doi nguong KPI
+    # Helper thanh 10".
+    if server_key == "staff":
+        context_ok = bool(re.search(
+            r"nguong|co che|kpi\s*/\s*ngay|help\s*/\s*ngay|"
+            r"(?:doi|chinh|sua|cap nhat|thay)[^.]{0,40}?"
+            r"(?:helper|support|advisors?)[^.]{0,20}?(?:thanh|len|xuong)",
+            norm))
+        if context_ok:
+            work = re.sub(r"\bhelper\s+is\b", "helperis", norm)
+            work = re.sub(r"\b(?:community|senior|chief)\s+advisors?\b",
+                          "advisors", work)
+            for token, key in (("helperis", "staff_thresholds.helper_is"),
+                               ("helper", "staff_thresholds.helper"),
+                               ("support", "staff_thresholds.support"),
+                               ("advisors", "staff_thresholds.advisors"),
+                               ("advisor", "staff_thresholds.advisors")):
+                m = re.search(
+                    rf"\b{token}\b[^0-9]{{0,25}}?(\d{{1,3}})\b", work)
+                if m:
+                    add(key, m.group(1))
+    return changes or None
+
+
+def _looks_like_mechanism(content):
+    norm = _norm_text(re.sub(r"<@!?\d+>", " ", content or ""))
+    return bool(re.search(
+        r"nguong|phut toi thieu|diem danh toi thieu|chu ky|ky ten|"
+        r"gio tong ket|tong ket luc|lich tong ket|co che", norm))
+
+
+def _extract_mechanism_gemini(server_key, content):
+    """Gemini du phong trich lenh doi co che khi regex khong bat duoc."""
+    if not GEMINI_KEY:
+        return None
+    allowed = (["taxi_min_minutes", "taxi_signature", "summary_time"]
+               if server_key == "taxi" else
+               ["staff_thresholds.helper_is", "staff_thresholds.helper",
+                "staff_thresholds.support", "staff_thresholds.advisors",
+                "staff_signature", "summary_time"])
+    prompt = (
+        "Bạn trích xuất lệnh ĐỔI CƠ CHẾ TỔNG KẾT từ tin nhắn của lãnh đạo.\n"
+        f"Khóa hợp lệ: {', '.join(allowed)}.\n"
+        "staff_thresholds.* là ngưỡng KPI/ngày từng nhóm STAFF; "
+        "taxi_min_minutes là số phút điểm danh tối thiểu TAXI; "
+        "*_signature là chữ ký bảng; summary_time là giờ tổng kết dạng "
+        "HH:MM.\nTin nhắn: " + re.sub(r"<@!?\d+>", " ", content or "")
+        + "\nChỉ nhận lệnh đổi cơ chế rõ ràng; câu hỏi, chào hỏi, sửa số "
+          "liệu của một người không phải đổi cơ chế.\n"
+          "Trả về DUY NHẤT một JSON: {\"is_mechanism\": true/false, "
+          "\"confident\": true/false, \"changes\": [{\"key\": \"khóa hợp "
+          "lệ\", \"value\": giá trị mới}]}. confident chỉ true khi chắc "
+          "chắn mọi khóa và giá trị.")
+    try:
+        raw = _gemini_generate(
+            "Bạn là bộ trích xuất dữ liệu, chỉ trả JSON.",
+            [{"role": "user", "parts": [{"text": prompt}]}],
+            max_tokens=1024, thinking="LOW", json_mode=True)
+        m = re.search(r"\{.*\}", raw, re.S)
+        parsed = json.loads(m.group(0)) if m else {}
+    except Exception as e:
+        print(f"Loi trich xuat doi co che: {type(e).__name__}: {e}",
+              flush=True)
+        return None
+    if not parsed.get("is_mechanism") or not parsed.get("confident"):
+        return None
+    changes = []
+    for c in parsed.get("changes") or []:
+        if not isinstance(c, dict) or c.get("key") not in allowed:
+            return None
+        value = _validate_mechanism_change(c["key"], c.get("value"))
+        if value is None:
+            return None
+        changes.append({"key": c["key"], "value": value})
+    return changes or None
+
+
+def _github_update_mechanism(changes):
+    """Ghi config.json tren GitHub. Tra (ok, items, ghi_chu).
+
+    items: [{key, label, old_value, new_value}] ke ca khi ghi loi
+    (old_value lay tu config hien tai hoac mac dinh).
+    """
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/config.json"
+    headers = {"Authorization": f"Bearer {GITHUB_TOKEN}",
+               "Accept": "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28",
+               "User-Agent": "STAFF-BOT"}
+    cfg = _merge_mechanism_config(_mechanism_cache["config"])
+    items = [{"key": c["key"], "label": MECHANISM_LABELS[c["key"]],
+              "old_value": _get_mechanism_value(cfg, c["key"]),
+              "new_value": c["value"]} for c in changes]
+    if not GITHUB_TOKEN:
+        return False, items, "thiếu quyền ghi cấu hình (chưa có GITHUB_TOKEN)"
+    for _attempt in range(2):  # thu lai 1 lan neu xung dot sha (409)
+        try:
+            sha = None
+            try:
+                req = urllib.request.Request(
+                    f"{url}?ref={GITHUB_BRANCH}", headers=headers)
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    current = json.loads(resp.read().decode("utf-8"))
+                sha = current["sha"]
+                cfg = _merge_mechanism_config(json.loads(
+                    base64.b64decode(current["content"]).decode("utf-8")))
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                cfg = _merge_mechanism_config(None)
+            items = [{"key": c["key"], "label": MECHANISM_LABELS[c["key"]],
+                      "old_value": _get_mechanism_value(cfg, c["key"]),
+                      "new_value": c["value"]} for c in changes]
+            for c in changes:
+                _set_mechanism_value(cfg, c["key"], c["value"])
+            summary = "; ".join(
+                f"{i['key']} {i['old_value']} -> {i['new_value']}"
+                for i in items)
+            payload = {"message": f"Mechanism config: {summary} (system-ai)",
+                       "content": base64.b64encode(
+                           (json.dumps(cfg, ensure_ascii=False, indent=2)
+                            + "\n").encode("utf-8")).decode("ascii"),
+                       "branch": GITHUB_BRANCH}
+            if sha:
+                payload["sha"] = sha
+            req = urllib.request.Request(
+                url, data=json.dumps(payload).encode("utf-8"),
+                method="PUT", headers=headers)
+            req.add_header("Content-Type", "application/json")
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                resp.read()
+            _mechanism_cache["config"] = cfg
+            return True, items, ""
+        except urllib.error.HTTPError as e:
+            print(f"Loi GitHub config HTTP {e.code}: "
+                  f"{e.read().decode('utf-8', 'replace')[:300]}", flush=True)
+            if e.code != 409:
+                return False, items, f"GitHub trả lỗi {e.code}"
+        except Exception as e:
+            print(f"Loi ghi config.json: {type(e).__name__}: {e}", flush=True)
+            return False, items, "không ghi được cấu hình"
+    return False, items, "cấu hình vừa bị thay đổi, thử lại sau"
+
+
+async def _edit_signature_boards(server_key, old_value, new_value):
+    """Sua chu ky tren bang gan nhat moi kenh bang; tra list ten kenh."""
+    pairs = [(f"Ký tên: {old_value}", f"Ký tên: {new_value}"),
+             (f"Ký tên : {old_value}", f"Ký tên : {new_value}"),
+             (f"KÝ TÊN: {old_value}", f"KÝ TÊN: {new_value}"),
+             (f"KÝ TÊN : {old_value}", f"KÝ TÊN : {new_value}")]
+    edited = []
+    for cid in BOARD_CHANNELS.get(server_key, []):
+        ch = client.get_channel(cid)
+        if ch is None:
+            try:
+                ch = await client.fetch_channel(cid)
+            except discord.DiscordException:
+                continue
+        try:
+            async for m in ch.history(limit=50):
+                if m.author.id != client.user.id or not m.content:
+                    continue
+                content = m.content
+                for x, y in pairs:
+                    if x in content:
+                        content = content.replace(x, y)
+                        break
+                    mm = re.search(re.escape(x), content, re.IGNORECASE)
+                    if mm:
+                        content = (content[:mm.start()] + y
+                                   + content[mm.end():])
+                        break
+                if content != m.content:
+                    await m.edit(content=content)
+                    edited.append(ch.name)
+                    break
+        except discord.DiscordException as e:
+            print(f"Loi sua chu ky bang #{ch.name}: {e}", flush=True)
+    return edited
+
+
+async def _maybe_mechanism_command(message, server_key):
+    """Lenh doi co che trong system-ai: ghi config ngay, bao cu -> moi."""
+    changes = _parse_mechanism_command(server_key, message.content)
+    if changes is None:
+        if not _looks_like_mechanism(message.content):
+            return False
+        async with message.channel.typing():
+            changes = await asyncio.to_thread(
+                _extract_mechanism_gemini, server_key, message.content)
+        if not changes:
+            return False
+    ok, items, note = await asyncio.to_thread(
+        _github_update_mechanism, changes)
+    changed = [i for i in items if i["old_value"] != i["new_value"]]
+    if ok and not changed:
+        detail = "; ".join(f"{i['label']} hiện đã là {i['old_value']}"
+                           for i in items)
+        await message.reply(f"Dạ {detail} rồi ạ, không cần đổi.")
+        return True
+    lines = ["Dạ em đã đổi cơ chế ngay ạ:"]
+    for i in items:
+        lines.append(f"- {i['label']}: {i['old_value']} → {i['new_value']}")
+    if ok:
+        lines.append("- Đã ghi vào cấu hình cơ chế, áp dụng từ lượt "
+                     "tổng kết gần nhất.")
+    else:
+        lines.append(f"- Chưa ghi được cấu hình do {note}; em vẫn ghi "
+                     "nhận chỉ đạo để lượt tổng kết 00:00 áp dụng.")
+    for i in changed:
+        if i["key"] in ("taxi_signature", "staff_signature"):
+            edited = await _edit_signature_boards(
+                server_key, i["old_value"], i["new_value"])
+            if edited:
+                lines.append("- Bảng gần nhất: đã sửa chữ ký ngay ở "
+                             + ", ".join(f"#{n}" for n in edited)
+                             + " (đã chỉnh sửa).")
+    await message.reply("\n".join(lines))
     return True
 
 
@@ -1392,6 +1768,10 @@ async def on_message(message):
                 return
             # Len gui tin sang kenh khac cung server: gui ngay.
             if await _maybe_send_to_channel(message):
+                return
+            # Doi co che tong ket: ghi config ngay, ap dung luot gan nhat.
+            if await _maybe_mechanism_command(
+                    message, SYSTEM_AI_CHANNELS[message.channel.id]):
                 return
             # Sua chu tren bang da dang: sua ngay dang da chinh sua.
             if await _maybe_board_edit(
