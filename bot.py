@@ -4,6 +4,7 @@ thong tin, bot phan hoi xac nhan da tiep thu; Muse doc kenh nay
 trong luot tong ket 00:00 de sua du lieu (thong tin sua ngay,
 co che phai hoi Bo truoc)."""
 import asyncio
+import difflib
 import base64
 import json
 import os
@@ -120,38 +121,65 @@ Hai server STAFF COMMUNITY và TAXI COMPANY là hai tổ chức riêng lẻ, kh�
 Khi lãnh đạo trong system-ai báo một số liệu của một người bị sai và nêu số đúng, hệ thống sẽ hỏi xác nhận rồi chỉnh sửa ngay khi được duyệt; bạn đừng tự hứa đã sửa xong nếu chưa có xác nhận đó. Khi người dùng đưa yêu cầu điều chỉnh khác, hãy xác nhận cụ thể bạn đã hiểu và sẽ làm gì, hỏi lại nếu chưa rõ, đừng hứa những việc ngoài khả năng. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói sẽ kiểm tra trong lượt xử lý gần nhất."""
 
 
+# Chuoi model du phong (21/12/2026): gemini-helium free tier het quota
+# 20 request/ngay (HTTP 429) khien bot roi ve cau mau. Thu helium truoc,
+# loi thi lan luot gemini-2.5-flash roi gemini-2.5-flash-lite.
+AI_FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+
+
 def _gemini_generate(system_text, contents, max_tokens=8192,
                      thinking="HIGH", json_mode=False):
-    gen = {"maxOutputTokens": max_tokens,
-           "thinkingConfig": {"thinkingLevel": thinking}}
-    if json_mode:
-        gen["responseMimeType"] = "application/json"
-    body = json.dumps({
-        "systemInstruction": {"parts": [{"text": system_text}]},
-        "contents": contents,
-        # maxOutputTokens tinh ca thinking tokens: de 2000 thi thinking HIGH
-        # co the an het tran va tra ve rong/cut, bot roi ve cau khuon mau.
-        "generationConfig": gen,
-    }).encode("utf-8")
-    req = urllib.request.Request(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent",
-        data=body, method="POST")
-    req.add_header("x-goog-api-key", GEMINI_KEY)
-    req.add_header("Content-Type", "application/json")
-    try:
-        with urllib.request.urlopen(req, timeout=120) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        print(f"Loi AI HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:500]}", flush=True)
-        raise
-    cand = data["candidates"][0]
-    usage = data.get("usageMetadata", {})
-    print(f"AI xong: finish={cand.get('finishReason')}, "
-          f"thinking={usage.get('thoughtsTokenCount')}, "
-          f"output={usage.get('candidatesTokenCount')}", flush=True)
-    parts = cand.get("content", {}).get("parts", [])
-    return "".join(p.get("text", "") for p in parts).strip()
-
+    models = [AI_MODEL] + [m for m in AI_FALLBACK_MODELS if m != AI_MODEL]
+    last_error = None
+    for model in models:
+        gen = {"maxOutputTokens": max_tokens}
+        # thinkingLevel chi dung cho gemini-helium; dong 2.5 dung tham so
+        # khac, gui nham se loi 400 nen bo qua de model tu mac dinh.
+        if "helium" in model:
+            gen["thinkingConfig"] = {"thinkingLevel": thinking}
+        if json_mode:
+            gen["responseMimeType"] = "application/json"
+        body = json.dumps({
+            "systemInstruction": {"parts": [{"text": system_text}]},
+            "contents": contents,
+            # maxOutputTokens tinh ca thinking tokens: de 2000 thi thinking
+            # HIGH co the an het tran va tra ve rong/cut, bot roi ve cau mau.
+            "generationConfig": gen,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            data=body, method="POST")
+        req.add_header("x-goog-api-key", GEMINI_KEY)
+        req.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(req, timeout=120) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            print(f"Loi AI {model} HTTP {e.code}: "
+                  f"{e.read().decode('utf-8', 'replace')[:300]}", flush=True)
+            last_error = e
+            continue
+        except Exception as e:
+            print(f"Loi AI {model}: {type(e).__name__}: {e}", flush=True)
+            last_error = e
+            continue
+        try:
+            cand = data["candidates"][0]
+            parts = cand.get("content", {}).get("parts", [])
+            text = "".join(x.get("text", "") for x in parts).strip()
+        except (KeyError, IndexError, TypeError) as e:
+            print(f"Loi AI {model}: phan hoi khong doc duoc {e}", flush=True)
+            last_error = e
+            continue
+        usage = data.get("usageMetadata", {})
+        print(f"AI xong model={model}: finish={cand.get('finishReason')}, "
+              f"thinking={usage.get('thoughtsTokenCount')}, "
+              f"output={usage.get('candidatesTokenCount')}", flush=True)
+        if text:
+            return text
+        print(f"AI {model} tra ve rong, thu model tiep theo", flush=True)
+        last_error = RuntimeError(f"{model} tra ve rong")
+    raise last_error or RuntimeError("Khong model AI nao tra loi duoc")
 
 def _call_ai(messages, guild_id=None):
     contents = []
@@ -229,6 +257,113 @@ def is_leader(member):
     return False
 
 
+
+# Tra loi so lieu truc tiep tu data.json, khong can AI (21/12/2026):
+# quota AI het thi cau hoi KPI/help van duoc tra loi dung so that.
+DATA_QUESTION_KEYWORDS = ["kpi", "help", "ho tro", "support", "ngay kpi",
+                          "bao nhieu", "may ngay", "may help"]
+SELF_WORDS = ["tao", "minh", "em", "toi", "tui"]
+
+
+def _match_person(people, text_norm, extra_names=()):
+    """Khop ten gan dung trong cau hoi; tra nguoi duy nhat hoac None."""
+    # Tu xung: khop ten hien thi cua nguoi hoi voi danh sach
+    if any(re.search(rf"\b{w}\b", text_norm) for w in SELF_WORDS):
+        for extra in extra_names:
+            en = _norm_text(re.sub(r"[^\w\s]", " ", extra or ""))
+            for person in people:
+                pn = _norm_text(person.get("name"))
+                if en and (en == pn or pn in en or en in pn):
+                    return person
+    scored = []
+    tokens = set(text_norm.split())
+    for person in people:
+        pn = _norm_text(person.get("name"))
+        if not pn:
+            continue
+        if pn in text_norm:
+            scored.append((100, person))
+            continue
+        ptokens = pn.split()
+        hits = sum(1 for t in ptokens if t in tokens)
+        if hits == len(ptokens) and hits:
+            scored.append((90, person))
+        elif hits and len(ptokens) > 1:
+            # Mot token dac trung duy nhat (vd "luon", "patrick")
+            distinctive = [t for t in ptokens if len(t) >= 4 and t in tokens]
+            if distinctive:
+                owners = [q for q in people
+                          if any(t in _norm_text(q.get("name")).split()
+                                 for t in distinctive)]
+                if len(owners) == 1:
+                    scored.append((80, person))
+        if not scored or scored[-1][1] is not person:
+            ratio = difflib.SequenceMatcher(None, pn, text_norm).ratio()
+            # So khop mo voi tung cum tu cung so token trong cau
+            words = text_norm.split()
+            n = len(ptokens)
+            best = max((difflib.SequenceMatcher(
+                None, pn, " ".join(words[i:i + n])).ratio()
+                for i in range(max(1, len(words) - n + 1))), default=0)
+            if best >= 0.85:
+                scored.append((70, person))
+    if not scored:
+        return None
+    scored.sort(key=lambda x: -x[0])
+    if len(scored) > 1 and scored[0][0] == scored[1][0] \
+            and scored[0][1] is not scored[1][1]:
+        return None  # mo ho giua hai nguoi, de AI xu ly
+    return scored[0][1]
+
+
+def _direct_data_reply(server_key, content, extra_names=()):
+    """Tra loi cau hoi so lieu tu data.json; None neu khong chac chan."""
+    text = _norm_text(re.sub(r"<@!?\d+>", " ", content or ""))
+    if not any(k in text for k in DATA_QUESTION_KEYWORDS):
+        return None
+    if _looks_like_fix(content):
+        return None  # bao sua so lieu, khong phai cau hoi
+    data = _load_bot_data()
+    section = (data or {}).get(server_key) or {}
+    people = section.get("people", [])
+    if not people:
+        return None
+    person = _match_person(people, text, extra_names)
+    if person is None:
+        return None
+    through = section.get("data_through")
+    suffix = f", số liệu đến hết {through} ạ." if through else " ạ."
+    if server_key == "taxi":
+        return (f"Dạ {person['name']} hiện có {person['days']} ngày KPI "
+                f"(Rank {person['rank']}){suffix}")
+    asks_help = "help" in text
+    asks_support = "ho tro" in text or "support" in text
+    asks_kpi = "kpi" in text
+    if asks_help and not asks_kpi and not asks_support:
+        return (f"Dạ {person['name']} hiện có {person['help_month']} "
+                f"help trong tháng này{suffix}")
+    if asks_support and not asks_kpi and not asks_help:
+        return (f"Dạ {person['name']} hiện có {person['support_total']} "
+                f"lượt hỗ trợ tích lũy{suffix}")
+    if asks_kpi and not asks_help and not asks_support:
+        return (f"Dạ {person['name']} hiện có {person['kpi']} KPI "
+                f"tích lũy ({person['group']}){suffix}")
+    return (f"Dạ {person['name']} ({person['group']}) hiện có "
+            f"{person['kpi']} KPI tích lũy, {person['help_month']} help "
+            f"tháng này và {person['support_total']} lượt hỗ trợ "
+            f"tích lũy{suffix}")
+
+
+def _author_names(message):
+    names = [getattr(message.author, "display_name", ""),
+             getattr(message.author, "name", ""),
+             getattr(message.author, "global_name", "") or ""]
+    nick = getattr(message.author, "nick", None)
+    if nick:
+        names.append(re.sub(r"^[^A-Za-z]*?(?:Support|Helper|Advisors?)\W*",
+                            "", nick))
+    return [n for n in names if n]
+
 # field trich xuat -> (khoa trong data.json, nhan hien thi, don vi)
 FIX_FIELDS = {
     "taxi": {"kpi_days": ("days", "KPI", "ngày")},
@@ -264,8 +399,10 @@ def _extract_fix(server_key, content):
     """
     data = _load_bot_data()
     people = (data or {}).get(server_key, {}).get("people", [])
-    if not people or not GEMINI_KEY:
+    if not people:
         return None
+    if not GEMINI_KEY:
+        return _extract_fix_regex(server_key, content, people)
     fields = ", ".join(FIX_FIELDS[server_key])
     prompt = (
         "Bạn trích xuất yêu cầu SỬA SỐ LIỆU từ tin nhắn của lãnh đạo.\n"
@@ -292,8 +429,9 @@ def _extract_fix(server_key, content):
         m = re.search(r"\{.*\}", raw, re.S)
         parsed = json.loads(m.group(0)) if m else {}
     except Exception as e:
-        print(f"Loi trich xuat sua so lieu: {type(e).__name__}: {e}", flush=True)
-        return None
+        print(f"Loi trich xuat sua so lieu: {type(e).__name__}: {e}, "
+              "thu regex", flush=True)
+        return _extract_fix_regex(server_key, content, people)
     if not parsed.get("is_correction") or not parsed.get("confident"):
         return None
     field = parsed.get("field")
@@ -316,6 +454,46 @@ def _extract_fix(server_key, content):
     old_value = person.get(data_key)
     if not isinstance(old_value, int):
         return None
+    return {"server_key": server_key, "person": person["name"],
+            "field": field, "data_key": data_key, "label": label,
+            "unit": unit, "old_value": old_value, "new_value": new_value}
+
+
+def _extract_fix_regex(server_key, content, people):
+    """Trich xuat sua so lieu bang regex khi AI loi het."""
+    text = _norm_text(re.sub(r"<@!?\d+>", " ", content or ""))
+    person = _match_person(people, text)
+    if person is None:
+        return None
+    if server_key == "taxi":
+        field = "kpi_days"
+    elif "help" in text:
+        field = "help_month"
+    elif "ho tro" in text or "support" in text:
+        field = "support_total"
+    else:
+        field = "kpi"
+    data_key, label, unit = FIX_FIELDS[server_key][field]
+    old_value = person.get(data_key)
+    if not isinstance(old_value, int):
+        return None
+    new_value = None
+    for pattern in (r"(\d+)\s*(?:ngay|kpi|help|luot)?\s*moi dung",
+                    r"(?:phai la|dung la|thanh|la)\s*(\d+)",
+                    r"sua[^0-9]*(\d+)"):
+        m = re.search(pattern, text)
+        if m:
+            new_value = int(m.group(1))
+            break
+    if new_value is None:
+        numbers = [int(n) for n in re.findall(r"\d+", text)
+                   if int(n) != old_value]
+        if len(numbers) == 1:
+            new_value = numbers[0]
+    if new_value is None or new_value < 0 or new_value > 100000:
+        return None
+    print(f"Trich xuat sua so lieu bang regex: {person['name']} "
+          f"{field} {old_value} -> {new_value}", flush=True)
     return {"server_key": server_key, "person": person["name"],
             "field": field, "data_key": data_key, "label": label,
             "unit": unit, "old_value": old_value, "new_value": new_value}
@@ -546,6 +724,14 @@ async def on_message(message):
             if await _maybe_ask_fix(
                     message, SYSTEM_AI_CHANNELS[message.channel.id]):
                 return
+            # Cau hoi so lieu: tra loi truc tiep tu du lieu, khong can AI.
+            direct = await asyncio.to_thread(
+                _direct_data_reply,
+                SYSTEM_AI_CHANNELS[message.channel.id],
+                message.content, _author_names(message))
+            if direct:
+                await message.reply(direct)
+                return
             reply = await ai_reply(message)
             await message.reply(reply or (
                 "Đã tiếp thu chỉ đạo của ban lãnh đạo. Em sẽ điều chỉnh "
@@ -566,7 +752,14 @@ async def on_message(message):
                 "thực hiện. Em đã ghi nhận và sẽ hỏi ý kiến Khôi trước, "
                 "Khôi duyệt xong mới áp dụng.")
         else:
-            reply = await ai_reply(message)
+            server_key = GUILD_DATA_KEY.get(
+                message.guild.id if message.guild else None)
+            direct = None
+            if server_key:
+                direct = await asyncio.to_thread(
+                    _direct_data_reply, server_key, message.content,
+                    _author_names(message))
+            reply = direct or await ai_reply(message)
             await message.reply(reply or (
                 "Đã tiếp thu yêu cầu. Em sẽ điều chỉnh dữ liệu thu thập "
                 "hoặc giải đáp dựa trên cơ sở dữ liệu hiện có trong lượt "
