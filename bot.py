@@ -34,6 +34,13 @@ SYSTEM_AI_CHANNELS = {KNOWLEDGE_CHANNEL_ID: "staff",
                       TAXI_SYSTEM_AI_ID: "taxi"}
 KPI_CHANNELS = {"staff": 1272515180231921694,   # kpi-doi-ngu
                 "taxi": 1581279140961587380}    # kpi-taxi
+BOARD_CHANNELS = {
+    "staff": [858887908584325150,    # tong-ket-hang-ngay (diem danh)
+              1272515180231921694,   # kpi-doi-ngu
+              1362787541085978734],  # tong-ket-ho-tro
+    "taxi": [1581270855680532532,    # diem-danh-lam-viec
+             1581279140961587380,    # kpi-taxi
+             1581213459268374718]}   # danh-sach-nhan-vien
 BAN_LANH_DAO_ROLE_ID = 1581241128244478073      # role Ban Lanh Dao (TAXI)
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 GITHUB_REPO = os.environ.get(
@@ -118,7 +125,7 @@ Bạn trò chuyện tự nhiên như một trợ lý AI thật, không trả l�
 
 Hai server STAFF COMMUNITY và TAXI COMPANY là hai tổ chức riêng lẻ, không dính líu gì tới nhau: không nhắc, không chuyển thông tin hay yêu cầu qua lại giữa hai bên, chỉ nói về server của kênh đang trò chuyện, đúng tên server ghi trong tin nhắn; tuyệt đối không nhắc tên server còn lại. Nhiệm vụ của bạn: điểm danh và tổng kết KPI hằng đêm 00:00 cho STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support phải đậu thi thăng chức mới lên chức vụ mới) và TAXI COMPANY (điểm danh 2 ảnh, check ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn người có role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên duy trì bằng chỉnh sửa tin cũ). Bạn tiếp thu điều chỉnh thông tin/dữ liệu từ người có role quản lí và giải đáp dựa trên cơ sở dữ liệu hiện có. Trong kênh system-ai của cả STAFF lẫn TAXI, ban lãnh đạo/quản lí điều chỉnh cả thông tin lẫn cơ chế vận hành đều được nghe và làm theo ngay, toàn quyền, không cần hỏi thêm ai. Tuyệt đối không nhắc tên Bo trong bất kỳ câu trả lời nào. Ngoài kênh đó, yêu cầu thay đổi cơ chế vận hành mới phải hỏi ý kiến Khôi trước. Khi ngữ cảnh ghi kênh hiện tại là system-ai thì đây chính là kênh system-ai: tuyệt đối không nói yêu cầu nằm ngoài system-ai, không nói chờ Khôi duyệt, hãy xác nhận tiếp thu và áp dụng ngay theo chỉ đạo của ban lãnh đạo.
 
-Trong kênh system-ai, chỉ đạo của ban lãnh đạo là lệnh trực tiếp như chủ hệ thống nói chuyện tại đây: kêu gì làm đó, chỉnh gì phải chỉnh ngay. Bot thực thi ngay mọi điều chỉnh thông tin/cơ chế trong khả năng của mình và xác nhận cụ thể đã làm gì, số cũ -> số mới nếu là số liệu. Tuyệt đối không hỏi lại xác nhận, không nói chờ duyệt, không nói sẽ làm ở lượt gần nhất nếu làm được ngay. Bot thực thi ngay được các lệnh quản trị Discord trong server: tạo/xoá/đổi tên role, tạo/đổi tên kênh, gán/gỡ role, đổi biệt danh, timeout/bỏ timeout, kick/ban thành viên, gửi tin sang kênh khác. Việc ngoài khả năng kỹ thuật của bot (ví dụ đổi lịch chạy hay sửa script tổng kết) thì ghi nhận nguyên văn chỉ đạo để hệ thống tổng kết 00:00 áp dụng và nói rõ như vậy, không hứa suông đã sửa xong. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói rõ chưa có trong dữ liệu hiện tại."""
+Trong kênh system-ai, chỉ đạo của ban lãnh đạo là lệnh trực tiếp như chủ hệ thống nói chuyện tại đây: kêu gì làm đó, chỉnh gì phải chỉnh ngay. Bot thực thi ngay mọi điều chỉnh thông tin/cơ chế trong khả năng của mình và xác nhận cụ thể đã làm gì, số cũ -> số mới nếu là số liệu. Tuyệt đối không hỏi lại xác nhận, không nói chờ duyệt, không nói sẽ làm ở lượt gần nhất nếu làm được ngay. Bot thực thi ngay được các lệnh quản trị Discord trong server: tạo/xoá/đổi tên role, tạo/đổi tên kênh, gán/gỡ role, đổi biệt danh, timeout/bỏ timeout, kick/ban thành viên, gửi tin sang kênh khác. Bot sửa được ngay chữ/nội dung trên các bảng đã đăng của mình (điểm danh, KPI, hỗ trợ) khi lãnh đạo bảo sửa chỗ X thành Y. Cấm nói "ngoài khả năng" khi chưa thử làm; việc thật sự không làm được tại chỗ (ví dụ đổi lịch chạy hay sửa script tổng kết) thì nói cụ thể còn thiếu gì, ghi nhận nguyên văn chỉ đạo để hệ thống tổng kết 00:00 áp dụng, không hứa suông đã sửa xong. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói rõ chưa có trong dữ liệu hiện tại."""
 
 
 # Chuoi model du phong (21/12/2026): gemini-helium free tier het quota
@@ -741,6 +748,121 @@ async def _maybe_apply_fix(message, server_key):
 
 
 
+# Sua chu/noi dung tren bang da dang theo lenh system-ai (Bo bao loi
+# 22/12/2026): lanh dao bao "chinh cho X thanh Y" (co the kem ten
+# kenh/box) thi bot tim tin bang gan nhat cua chinh bot chua X va sua
+# thanh Y dang da chinh sua, bao lai kenh da sua. Khong thay X thi bao
+# ro da tim o dau, khong noi ngoai kha nang.
+_EDIT_VERBS = r"(?:chỉnh|sửa|đổi|thay|chinh|sua|doi|thay)"
+
+
+def _parse_board_edit(content):
+    """Trich (goi_y_kenh, X, Y) tu lenh sua chu tren bang.
+
+    Mau: "o box diem danh hang ngay, chinh ngay cho Ky ten : BOT sua
+    thanh ky ten : BOT TAXI", "sua cho X thanh Y", "doi \"X\" thanh
+    \"Y\"", kenh tag <#id>. Tra None neu khong phai lenh sua chu.
+    """
+    text = re.sub(r"<@!?\d+>", " ", content or "").strip()
+    if not text:
+        return None
+    hint = None
+    m = re.search(r"<#(\d+)>", text)
+    if m:
+        hint = int(m.group(1))
+        text = (text[:m.start()] + " " + text[m.end():]).strip()
+    else:
+        hm = re.search(
+            r"(?:ở|trong|tại|o|trong|tai)\s+(?:box|kênh|kenh|bảng|bang)"
+            r"\s+([^,.;]+?)(?=,|\s+(?:chỉnh|sửa|đổi|thay|chinh|sua|doi)"
+            r"\b|$)", text, re.IGNORECASE)
+        if hm:
+            hint = hm.group(1).strip()
+    # X thanh Y: X nam sau dong tu sua/chinh/doi (bo "ngay", "cho",
+    # "chu", "noi dung"), Y la phan con lai sau "thanh/sang".
+    m = re.search(
+        rf"\b{_EDIT_VERBS}\b\s+(?:ngay\s+)?"
+        r"(?:chỗ|chữ|nội dung|cho|chu|noi dung)?\s*"
+        r"(.+?)\s+(?:(?:sửa|chỉnh|đổi|sua|chinh|doi)\s+)?"
+        r"(?:thành|sang|thanh)\s+(.+)$",
+        text, re.IGNORECASE | re.DOTALL)
+    if not m:
+        return None
+    x = m.group(1).strip(" \"\'“”")
+    y = m.group(2).strip(" \"\'“”").rstrip(".")
+    # Bo tien to con sot kieu "ngay cho" neu dong tu lap lai
+    x = re.sub(r"^(?:ngay\s+)?(?:chỗ|chữ|cho|chu)\s+", "", x,
+               flags=re.IGNORECASE).strip()
+    if not x or not y or x.lower() == y.lower():
+        return None
+    return hint, x, y
+
+
+async def _maybe_board_edit(message, server_key):
+    """Sua chu tren bang cua bot theo lenh lanh dao trong system-ai."""
+    parsed = _parse_board_edit(message.content)
+    if parsed is None:
+        return False
+    hint, x, y = parsed
+    # Lenh sua so lieu thuan (khong nhac kenh/box/bang) de _maybe_apply_fix
+    if hint is None and _looks_like_fix(message.content) and not re.search(
+            r"box|bảng|bang|kênh|kenh", message.content, re.IGNORECASE):
+        return False
+    guild = message.guild
+    channels = []
+    if isinstance(hint, int):
+        ch = guild.get_channel(hint) if guild else None
+        if ch is not None:
+            channels.append(ch)
+    elif hint:
+        ch = _find_text_channel(guild, hint) if guild else None
+        if ch is not None:
+            channels.append(ch)
+    for cid in BOARD_CHANNELS.get(server_key, []):
+        ch = client.get_channel(cid)
+        if ch is None:
+            try:
+                ch = await client.fetch_channel(cid)
+            except discord.DiscordException:
+                ch = None
+        if ch is not None and ch not in channels:
+            channels.append(ch)
+    searched = []
+    for ch in channels:
+        searched.append(f"#{ch.name}")
+        try:
+            async for m in ch.history(limit=50):
+                if m.author.id != client.user.id or not m.content:
+                    continue
+                if x in m.content:
+                    await m.edit(content=m.content.replace(x, y))
+                    await message.reply(
+                        f"Dạ em đã sửa ngay trên bảng ở kênh #{ch.name} ạ: "
+                        f'"{x}" thành "{y}" (đã chỉnh sửa).')
+                    return True
+                # Khop khong phan biet hoa/thuong, giu nguyen phan con lai
+                mm = re.search(re.escape(x), m.content, re.IGNORECASE)
+                if mm:
+                    await m.edit(content=(m.content[:mm.start()] + y
+                                          + m.content[mm.end():]))
+                    await message.reply(
+                        f"Dạ em đã sửa ngay trên bảng ở kênh #{ch.name} ạ: "
+                        f'"{mm.group(0)}" thành "{y}" (đã chỉnh sửa).')
+                    return True
+        except discord.DiscordException as e:
+            await message.reply(
+                f"Dạ em đã thử sửa nhưng Discord báo lỗi ở kênh "
+                f"#{ch.name}: {e}. Anh/chị kiểm tra quyền của bot ở "
+                "kênh đó giúp em ạ.")
+            return True
+    await message.reply(
+        f'Dạ em đã tìm chữ "{x}" trong các bảng gần nhất của em ở '
+        + ", ".join(searched)
+        + " nhưng không thấy chỗ nào chứa đúng chữ đó ạ. Anh/chị cho em "
+        "biết chữ hiện tại trên bảng ghi chính xác thế nào, em sửa ngay.")
+    return True
+
+
 # Gui tin sang kenh khac trong cung server theo lenh system-ai
 # (Bo bao loi 22/12/2026): lanh dao keu vao kenh X nhan "..." thi bot
 # gui ngay, khong noi ngoai kha nang. Trich xuat deterministic, khong AI.
@@ -1271,6 +1393,10 @@ async def on_message(message):
             # Len gui tin sang kenh khac cung server: gui ngay.
             if await _maybe_send_to_channel(message):
                 return
+            # Sua chu tren bang da dang: sua ngay dang da chinh sua.
+            if await _maybe_board_edit(
+                    message, SYSTEM_AI_CHANNELS[message.channel.id]):
+                return
             # Bao sua so lieu: ap ngay, khong hoi xac nhan.
             if await _maybe_apply_fix(
                     message, SYSTEM_AI_CHANNELS[message.channel.id]):
@@ -1293,8 +1419,9 @@ async def on_message(message):
                          "thêm ạ.")
             await message.reply(reply or (
                 "Dạ em đã ghi nhận nguyên văn chỉ đạo của ban lãnh đạo. "
-                "Phần này ngoài khả năng xử lý ngay của em nên hệ thống "
-                "tổng kết 00:00 sẽ áp dụng đúng nguyên văn ạ."))
+                "Em chưa trích xuất được thao tác cụ thể để làm ngay "
+                "tại chỗ, nên hệ thống tổng kết 00:00 sẽ áp dụng đúng "
+                "nguyên văn ạ."))
         except discord.DiscordException as e:
             print(f"Loi phan hoi system-ai: {e}", flush=True)
         return
