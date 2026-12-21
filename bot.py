@@ -110,7 +110,7 @@ def _data_context(guild_id):
 
 
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-AI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-helium").strip()
+AI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
 SYSTEM_PROMPT = """Bạn là STAFF BOT, bot AI của STAFF TEAM và TAXI COMPANY trên Discord, được thiết kế trên API Muse Spark do Khôi lập trình bằng Python. Chỉ giới thiệu điều này khi được hỏi.
 
@@ -124,7 +124,7 @@ Khi lãnh đạo trong system-ai báo một số liệu của một người b�
 # Chuoi model du phong (21/12/2026): gemini-helium free tier het quota
 # 20 request/ngay (HTTP 429) khien bot roi ve cau mau. Thu helium truoc,
 # loi thi lan luot gemini-2.5-flash roi gemini-2.5-flash-lite.
-AI_FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+AI_FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-helium"]
 
 
 def _gemini_generate(system_text, contents, max_tokens=8192,
@@ -135,7 +135,7 @@ def _gemini_generate(system_text, contents, max_tokens=8192,
         gen = {"maxOutputTokens": max_tokens}
         # thinkingLevel chi dung cho gemini-helium; dong 2.5 dung tham so
         # khac, gui nham se loi 400 nen bo qua de model tu mac dinh.
-        if "helium" in model:
+        if "helium" in model or "3.5" in model:
             gen["thinkingConfig"] = {"thinkingLevel": thinking}
         if json_mode:
             gen["responseMimeType"] = "application/json"
