@@ -24,10 +24,11 @@ TAXI_SYSTEM_AI_ID = 1584226450159046787       # TAXI COMPANY system-ai
 GTA_BOT_ID = 931889228764315708               # GTA-AE.PRO
 STAFF_BOT_ID = 1452200919497937048            # STAFF BOT (app moi tu 20/12/2026)
 
-# Sua so lieu ngay trong system-ai (Bo chot 21/12/2026): lanh dao bao so
-# sai -> bot hoi xac nhan -> ok thi sua data.json tren GitHub va sua truc
-# tiep tin nhan bang KPI (dang da chinh sua). Luot 00:00 doc system-ai o
-# buoc 0 va ap cung chi dao vao state files nen khong bi ghi de nguoc.
+# Sua so lieu ngay trong system-ai (Bo chot 21/12, bo hoi xac nhan
+# 22/12/2026): lanh dao keu gi lam do, bot ap ngay vao data.json tren
+# GitHub va sua truc tiep tin nhan bang KPI (dang da chinh sua), bao lai
+# so cu -> so moi. Luot 00:00 doc system-ai o buoc 0 va ap cung chi dao
+# vao state files nen khong bi ghi de nguoc.
 SYSTEM_AI_CHANNELS = {KNOWLEDGE_CHANNEL_ID: "staff",
                       TAXI_SYSTEM_AI_ID: "taxi"}
 KPI_CHANNELS = {"staff": 1272515180231921694,   # kpi-doi-ngu
@@ -37,8 +38,6 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 GITHUB_REPO = os.environ.get(
     "GITHUB_REPO", "tkhoinguyen007-wq/staff-bot-render").strip()
 GITHUB_BRANCH = os.environ.get("GITHUB_BRANCH", "main").strip()
-PENDING_TTL = 600  # giay cho xac nhan sua so lieu
-_pending_fixes = {}  # (channel_id, author_id) -> dict chi tiet + han
 
 
 class Health(BaseHTTPRequestHandler):
@@ -118,7 +117,7 @@ Bạn trò chuyện tự nhiên như một trợ lý AI thật, không trả l�
 
 Hai server STAFF COMMUNITY và TAXI COMPANY là hai tổ chức riêng lẻ, không dính líu gì tới nhau: không nhắc, không chuyển thông tin hay yêu cầu qua lại giữa hai bên, chỉ nói về server của kênh đang trò chuyện, đúng tên server ghi trong tin nhắn; tuyệt đối không nhắc tên server còn lại. Nhiệm vụ của bạn: điểm danh và tổng kết KPI hằng đêm 00:00 cho STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support phải đậu thi thăng chức mới lên chức vụ mới) và TAXI COMPANY (điểm danh 2 ảnh, check ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn người có role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên duy trì bằng chỉnh sửa tin cũ). Bạn tiếp thu điều chỉnh thông tin/dữ liệu từ người có role quản lí và giải đáp dựa trên cơ sở dữ liệu hiện có. Trong kênh system-ai của cả STAFF lẫn TAXI, ban lãnh đạo/quản lí điều chỉnh cả thông tin lẫn cơ chế vận hành đều được nghe và làm theo ngay, toàn quyền, không cần hỏi thêm ai. Tuyệt đối không nhắc tên Bo trong bất kỳ câu trả lời nào. Ngoài kênh đó, yêu cầu thay đổi cơ chế vận hành mới phải hỏi ý kiến Khôi trước. Khi ngữ cảnh ghi kênh hiện tại là system-ai thì đây chính là kênh system-ai: tuyệt đối không nói yêu cầu nằm ngoài system-ai, không nói chờ Khôi duyệt, hãy xác nhận tiếp thu và áp dụng ngay theo chỉ đạo của ban lãnh đạo.
 
-Khi lãnh đạo trong system-ai báo một số liệu của một người bị sai và nêu số đúng, hệ thống sẽ hỏi xác nhận rồi chỉnh sửa ngay khi được duyệt; bạn đừng tự hứa đã sửa xong nếu chưa có xác nhận đó. Khi người dùng đưa yêu cầu điều chỉnh khác, hãy xác nhận cụ thể bạn đã hiểu và sẽ làm gì, hỏi lại nếu chưa rõ, đừng hứa những việc ngoài khả năng. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói sẽ kiểm tra trong lượt xử lý gần nhất."""
+Trong kênh system-ai, chỉ đạo của ban lãnh đạo là lệnh trực tiếp như chủ hệ thống nói chuyện tại đây: kêu gì làm đó, chỉnh gì phải chỉnh ngay. Bot thực thi ngay mọi điều chỉnh thông tin/cơ chế trong khả năng của mình và xác nhận cụ thể đã làm gì, số cũ -> số mới nếu là số liệu. Tuyệt đối không hỏi lại xác nhận, không nói chờ duyệt, không nói sẽ làm ở lượt gần nhất nếu làm được ngay. Việc ngoài khả năng kỹ thuật của bot (ví dụ đổi lịch chạy hay sửa script tổng kết) thì ghi nhận nguyên văn chỉ đạo để hệ thống tổng kết 00:00 áp dụng và nói rõ như vậy, không hứa suông đã sửa xong. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói rõ chưa có trong dữ liệu hiện tại."""
 
 
 # Chuoi model du phong (21/12/2026): gemini-helium free tier het quota
@@ -376,19 +375,6 @@ FIX_FIELDS = {
 }
 FIX_KEYWORDS = ["sai", "sua", "chinh", "cap nhat", "moi dung", "phai la",
                 "dung la", "thanh", "len", "xuong", "thieu", "du "]
-CONFIRM_WORDS = {"ok", "oke", "okay", "duyet", "dong y", "cap nhat di",
-                 "sua di", "chinh di", "lam di", "xac nhan", "dung roi",
-                 "cap nhat ngay", "sua ngay", "ok cap nhat", "ok duyet"}
-CANCEL_WORDS = {"khong", "huy", "thoi", "dung sua", "khong can",
-                "bo qua", "khong cap nhat"}
-
-
-def _clean_command(content):
-    """Bo tag bot va dau cau o hai dau de nhan dien ok/huy."""
-    text = re.sub(r"<@!?\d+>", " ", content or "")
-    return _norm_text(text).strip(" .!?,;:")
-
-
 def _looks_like_fix(content):
     text = _norm_text(re.sub(r"<@!?\d+>", " ", content or ""))
     return bool(re.search(r"\d", text)) and (
@@ -422,7 +408,7 @@ def _extract_fix(server_key, content):
 
     Ho tro mot hoac nhieu nguoi trong mot tin: moi muc co delta (cong/tru)
     hoac new_value (dat lai so dung). Yeu cau hen "ngay mai hay cong..."
-    van trich xuat binh thuong de hoi xac nhan va ap ngay khi ok.
+    van trich xuat binh thuong va ap ngay, khong hoi xac nhan.
     """
     data = _load_bot_data()
     people = (data or {}).get(server_key, {}).get("people", [])
@@ -726,32 +712,12 @@ async def _apply_fix(message, fix):
     await message.reply("\n".join(lines))
 
 
-async def _handle_pending_reply(message):
-    """Xu ly ok/huy cho yeu cau sua so lieu dang cho. True neu da xu ly."""
-    key = (message.channel.id, message.author.id)
-    fix = _pending_fixes.get(key)
-    if fix is None:
-        return False
-    if time.time() > fix["expires"]:
-        _pending_fixes.pop(key, None)
-        return False
-    command = _clean_command(message.content)
-    if command in CANCEL_WORDS:
-        _pending_fixes.pop(key, None)
-        await message.reply("Dạ em huỷ, giữ nguyên số liệu hiện tại ạ.")
-        return True
-    if command in CONFIRM_WORDS:
-        _pending_fixes.pop(key, None)
-        await _apply_fix(message, fix)
-        return True
-    return False
+async def _maybe_apply_fix(message, server_key):
+    """Bao sua/cong/tru so lieu chac chan: ap ngay, khong hoi xac nhan.
 
-
-async def _maybe_ask_fix(message, server_key):
-    """Neu tin nhan la bao sua/cong/tru so lieu chac chan, hoi xac nhan.
-
-    Tra True neu da hoi (khong can tra loi AI thuong nua). Yeu cau hen
-    "ngay mai hay cong..." cung hoi xac nhan va ap ngay khi ok.
+    Bo chot 22/12/2026: system-ai nhu dau vao tro chuyen truc tiep, keu
+    gi lam do, chinh gi phai chinh ngay. Yeu cau hen "ngay mai hay
+    cong..." cung ap ngay.
     """
     if not _looks_like_fix(message.content):
         return False
@@ -769,21 +735,7 @@ async def _maybe_ask_fix(message, server_key):
         await message.reply(f"Dạ {detail} rồi ạ, không cần sửa.")
         return True
     fix["items"] = changed
-    fix["expires"] = time.time() + PENDING_TTL
-    _pending_fixes[(message.channel.id, message.author.id)] = fix
-    lines = ["Dạ em kiểm tra thấy số liệu hiện tại như sau ạ:"]
-    for item in changed:
-        delta_text = ""
-        if item.get("delta"):
-            sign = "+" if item["delta"] > 0 else ""
-            delta_text = f" ({sign}{item['delta']})"
-        lines.append(f"- {item['label']} của {item['person']}: "
-                     f"{item['old_value']} → {item['new_value']} "
-                     f"{item['unit']}{delta_text}")
-    lines.append("Anh/chị muốn em cập nhật ngay như trên không ạ? "
-                 "Anh/chị trả lời 'ok' là em chỉnh sửa ngay trên dữ "
-                 "liệu và bảng KPI, trả lời 'không' là em giữ nguyên.")
-    await message.reply("\n".join(lines))
+    await _apply_fix(message, fix)
     return True
 
 
@@ -801,16 +753,6 @@ async def forward_request(message, kind):
 async def on_message(message):
     if message.author.id == client.user.id:
         return
-    # Tra loi ok/huy cho yeu cau sua so lieu dang cho xac nhan trong
-    # system-ai: khong bat buoc tag lai bot.
-    if (message.channel.id in SYSTEM_AI_CHANNELS
-            and is_leader(message.author)):
-        try:
-            if await _handle_pending_reply(message):
-                return
-        except discord.DiscordException as e:
-            print(f"Loi xu ly xac nhan sua so lieu: {e}", flush=True)
-            return
     mentioned = client.user.id in [u.id for u in message.mentions]
     if not mentioned:
         return
@@ -843,8 +785,8 @@ async def on_message(message):
                     "Em là bot được thiết kế trên API Muse Spark, "
                     "do Khôi lập trình bằng Python ạ.")
                 return
-            # Bao sua so lieu: hoi xac nhan truoc, ok moi sua ngay.
-            if await _maybe_ask_fix(
+            # Bao sua so lieu: ap ngay, khong hoi xac nhan.
+            if await _maybe_apply_fix(
                     message, SYSTEM_AI_CHANNELS[message.channel.id]):
                 return
             # Cau hoi so lieu: tra loi truc tiep tu du lieu, khong can AI.
@@ -860,14 +802,13 @@ async def on_message(message):
                              ["chờ anh Khôi duyệt", "chờ Khôi duyệt",
                               "ngoài kênh system-ai",
                               "không diễn ra trong kênh system-ai"]):
-                reply = ("Dạ em đã tiếp thu chỉ đạo của ban lãnh đạo và sẽ "
-                         "áp dụng ngay theo yêu cầu, không cần chờ duyệt "
-                         "thêm ạ. Kết quả em báo lại trong lượt xử lý "
-                         "gần nhất.")
+                reply = ("Dạ em đã tiếp thu chỉ đạo của ban lãnh đạo và áp "
+                         "dụng ngay theo yêu cầu, không cần chờ duyệt "
+                         "thêm ạ.")
             await message.reply(reply or (
-                "Đã tiếp thu chỉ đạo của ban lãnh đạo. Em sẽ điều chỉnh "
-                "thông tin/cơ chế vận hành theo yêu cầu trong lượt xử lý "
-                "gần nhất và báo lại kết quả."))
+                "Dạ em đã ghi nhận nguyên văn chỉ đạo của ban lãnh đạo. "
+                "Phần này ngoài khả năng xử lý ngay của em nên hệ thống "
+                "tổng kết 00:00 sẽ áp dụng đúng nguyên văn ạ."))
         except discord.DiscordException as e:
             print(f"Loi phan hoi system-ai: {e}", flush=True)
         return
