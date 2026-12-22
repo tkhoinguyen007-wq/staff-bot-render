@@ -1337,11 +1337,58 @@ def _find_text_channel(guild, query):
     return None, [ch for _, ch in scored[:5]]
 
 
+def _parse_send_previous(content):
+    """Lenh gui mau bot vua soan: 'gui no vao kenh thong bao'.
+
+    Tra ten kenh dich neu la lenh gui noi dung vua soan o tren, else None.
+    (Loi 22/12/2026: mau nay khong co noi dung sau ten kenh nen parser cu
+    tra None, roi AI tu noi da gui trong khi chua gui gi.)
+    """
+    text = re.sub(r"<@!?\d+>", " ", content or "").strip()
+    text = re.sub(r"\s+", " ", text)
+    m = re.search(
+        r"\b(?:gửi|gui|đăng|dang)\s+"
+        r"(?:nó|no|cái này|cai nay|bài này|bai nay|mẫu này|mau nay|"
+        r"thông báo này|thong bao nay|thông báo trên|thong bao tren|"
+        r"nội dung trên|noi dung tren)?\s*"
+        r"(?:vào|vao|sang|qua|lên|len)\s+(?:kênh|kenh)\s+(.+?)\s*[.!?]*$",
+        text, re.I)
+    if m:
+        return m.group(1).strip(" .,:;")
+    return None
+
+
+def _extract_draft(content):
+    """Lay phan mau giua hai dau *** trong tin bot vua soan."""
+    m = re.search(r"\*\*\*\s*(.+?)\s*\*\*\*", content or "", re.S)
+    return m.group(1).strip() if m else None
+
+
 async def _maybe_send_to_channel(message):
     """Lenh gui tin sang kenh khac trong cung server: gui ngay."""
-    parsed = _parse_send_command(message.content)
-    if not parsed or not message.guild:
+    if not message.guild:
         return False
+    parsed = _parse_send_command(message.content)
+    if not parsed:
+        # Gui mau vua soan ('gui no vao kenh X'): lay mau bot soan gan
+        # nhat trong kenh nay roi gui that, khong de AI tu noi da gui.
+        query = _parse_send_previous(message.content)
+        if not query:
+            return False
+        draft = None
+        async for m in message.channel.history(limit=20,
+                                               before=message):
+            if m.author.id == client.user.id:
+                draft = _extract_draft(m.content)
+                if draft:
+                    break
+        if not draft:
+            await message.reply(
+                "Dạ em chưa thấy mẫu nội dung nào em vừa soạn ở trên "
+                "để gửi đi ạ. Anh/chị gửi lại nội dung giúp em, em "
+                "gửi ngay ạ.")
+            return True
+        parsed = (query, draft)
     query, content = parsed
     if not content:
         return False
