@@ -1260,50 +1260,91 @@ async def _maybe_board_edit(message, server_key):
 _SEND_VERBS = r"(?:chat|nhắn|nhan|gửi|gui|nói|noi|đăng|dang|thông báo|thong bao)"
 
 
+def _clean_channel_query(raw):
+    """Chuan hoa dich kenh: tag/id/so tran -> '#id', con lai ten kenh."""
+    q = (raw or "").strip(" .,:;")
+    m = re.search(r"<#(\d{17,20})>", q)
+    if m:
+        return "#" + m.group(1)
+    # "id 1188...", "kenh id 1188...", so tran kem chu thua
+    m = re.search(r"\b(?:id|ID)\s*:?\s*(\d{17,20})\b", q)
+    if m:
+        return "#" + m.group(1)
+    if re.fullmatch(r"\d{17,20}", q):
+        return "#" + q
+    q = re.sub(r"^(?:kênh|kenh)\s+", "", q, flags=re.I)
+    return q.strip(" .,:;")
+
+
+def _send_content_after(rest):
+    """Lay noi dung sau ten/tag kenh: bo verb/nội dung/là/: dan dau."""
+    rest = (rest or "").strip()
+    rest = re.sub(
+        rf"^(?:và|va|rồi|roi)?\s*(?:{_SEND_VERBS})?\s*"
+        r"(?:nội dung|noi dung)?\s*(?:là|la|:)?\s*",
+        "", rest, flags=re.I)
+    return _clean_send_content(rest)
+
+
 def _parse_send_command(content):
     """Trich (ten_kenh, noi_dung) tu lenh gui tin sang kenh khac.
 
-    Mau: "vao kenh X va chat \"...\"", "sang kenh X nhan ...",
-    "dang vao kenh X noi dung ...", kenh tag <#id>. Tra None neu khong
-    phai lenh gui tin.
+    Moi bien the: verb nhan/gui/chat/dang + vao/sang/toi kenh + tag
+    <#id> / "id <so>" / so tran / ten kenh + "noi dung (la|:)? ..."
+    hoac ngoac kep. Tra None neu khong phai lenh gui tin.
     """
     text = re.sub(r"<@!?\d+>", " ", content or "").strip()
     if not text:
         return None
-    # Kenh duoc tag truc tiep <#id>
+    direction = r"(?:vào|vao|sang|qua|tới|toi|lên|len)"
+    # Kenh duoc tag truc tiep <#id>: noi dung o sau tag (verb tuy chon,
+    # "noi dung la ..." cung duoc) hoac trong ngoac kep truoc tag.
     m = re.search(r"<#(\d+)>", text)
-    if m:
-        rest = text[m.end():]
-        vm = re.search(rf"\b{_SEND_VERBS}\b\s*(?:nội dung|noi dung)?\s*:?\s*(.+)$",
-                       rest, re.I | re.S)
-        if vm:
-            return ("#" + m.group(1), _clean_send_content(vm.group(1)))
-        q = re.search(r'["“](.+?)["”]', rest, re.S)
+    if m and re.search(rf"\b{_SEND_VERBS}\b", text, re.I):
+        body = _send_content_after(text[m.end():])
+        if body:
+            return ("#" + m.group(1), body)
+        q = re.search(r'["“](.+?)["”]', text[:m.start()], re.S)
         if q:
             return ("#" + m.group(1), q.group(1).strip())
         return None
-    # vao/sang/qua kenh X (va/roi) <verb> noi dung
+    # verb + direction? + kenh + dich + noi dung marker/quote
     m = re.search(
-        rf"\b(?:vào|vao|sang|qua)\s+(?:kênh|kenh)?\s*(.+?)\s+"
-        rf"(?:và|va|rồi|roi)?\s*{_SEND_VERBS}\b\s*"
-        rf"(?:nội dung|noi dung)?\s*:?\s*(.+)$",
+        rf"\b{_SEND_VERBS}\s+(?:{direction}\s+)?(?:kênh|kenh)\s+"
+        rf"(.+?)\s+(?:nội dung|noi dung)\s*(?:là|la|:)?\s*(.+)$",
         text, re.I | re.S)
     if m:
-        return (m.group(1).strip(" .,:;"), _clean_send_content(m.group(2)))
-    # dang/gui/nhan vao kenh X noi dung ...
+        return (_clean_channel_query(m.group(1)),
+                _clean_send_content(m.group(2)))
     m = re.search(
-        rf"\b{_SEND_VERBS}\s+(?:vào|vao|sang|qua)?\s*(?:kênh|kenh)\s+"
-        rf"(.+?)\s+(?:nội dung|noi dung|:|là|la)\s*:?\s*(.+)$",
+        rf"\b{_SEND_VERBS}\s+(?:{direction}\s+)?(?:kênh|kenh)\s+"
+        rf'(.+?)\s*(?::|là|la)\s*["“](.+?)["”]\s*$',
         text, re.I | re.S)
     if m:
-        return (m.group(1).strip(" .,:;"), _clean_send_content(m.group(2)))
-    # dang/gui/nhan vao kenh X "..." (noi dung trong ngoac kep)
+        return (_clean_channel_query(m.group(1)), m.group(2).strip())
     m = re.search(
-        rf"\b{_SEND_VERBS}\s+(?:vào|vao|sang|qua)?\s*(?:kênh|kenh)\s+"
+        rf"\b{_SEND_VERBS}\s+(?:{direction}\s+)?(?:kênh|kenh)\s+"
         rf'(.+?)\s+["“](.+?)["”]\s*$',
         text, re.I | re.S)
     if m:
-        return (m.group(1).strip(" .,:;"), m.group(2).strip())
+        return (_clean_channel_query(m.group(1)), m.group(2).strip())
+    # vao/sang/toi kenh X (va/roi) <verb> noi dung
+    m = re.search(
+        rf"\b{direction}\s+(?:kênh|kenh)?\s*(.+?)\s+"
+        rf"(?:và|va|rồi|roi)?\s*{_SEND_VERBS}(?=\s|$)\s*"
+        rf"(?:nội dung|noi dung)?\s*(?:là|la|:)?\s*(.+)$",
+        text, re.I | re.S)
+    if m:
+        return (_clean_channel_query(m.group(1)),
+                _clean_send_content(m.group(2)))
+    # dang/gui/nhan vao kenh X: <noi dung> (dau hai cham ngan cach)
+    m = re.search(
+        rf"\b{_SEND_VERBS}\s+(?:{direction}\s+)?(?:kênh|kenh)\s+"
+        rf"(.+?)\s*:\s*(.+)$",
+        text, re.I | re.S)
+    if m:
+        return (_clean_channel_query(m.group(1)),
+                _clean_send_content(m.group(2)))
     return None
 
 
@@ -1326,10 +1367,12 @@ def _norm_channel_name(name):
 def _find_text_channel(guild, query):
     """Tim kenh text trong guild khop ten gan dung; tra (kenh, ung_vien)."""
     channels = list(getattr(guild, "text_channels", []) or [])
+    idm = re.search(r"\b(\d{17,20})\b", query)
     if query.startswith("#") and query[1:].isdigit():
         cid = int(query[1:])
-    elif query.isdigit() and 17 <= len(query) <= 20:
-        cid = int(query)
+    elif idm and re.fullmatch(r"(?:id\s*:?\s*)?\d{17,20}",
+                              query.strip(), re.I):
+        cid = int(idm.group(1))
     else:
         cid = None
     if cid is not None:
