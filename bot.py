@@ -131,7 +131,7 @@ Trong kênh system-ai, chỉ đạo của ban lãnh đạo là lệnh trực ti�
 # Chuoi model du phong (21/12/2026): gemini-helium free tier het quota
 # 20 request/ngay (HTTP 429) khien bot roi ve cau mau. Thu helium truoc,
 # loi thi lan luot gemini-2.5-flash roi gemini-2.5-flash-lite.
-AI_FALLBACK_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-helium"]
+AI_FALLBACK_MODELS = ["gemini-helium"]
 
 
 def _gemini_generate(system_text, contents, max_tokens=8192,
@@ -2664,13 +2664,13 @@ async def _exec_tool(message, server_key, name, args):
 async def _agent_reply(message, server_key):
     """Agent system-ai: Gemini + cong cu that, toi da 6 buoc thuc thi.
 
-    Tra text tra loi cuoi cung hoac None neu AI loi. Cau tra loi khong
-    qua tool thanh cong nao van qua guard chong hua suong o on_message
-    thong qua co _agent_last_tool_ok gan tren message.
+    Tra tuple (text, tool_ok): text tra loi cuoi cung hoac None neu AI
+    loi, tool_ok True neu co tool thuc thi thanh cong. Khong gan thuoc
+    tinh len message (discord.py Message dung __slots__).
     """
     if not GEMINI_KEY:
         print("AI tat: thieu GEMINI_API_KEY", flush=True)
-        return None
+        return None, False
     history = []
     try:
         async for m in message.channel.history(limit=11):
@@ -2690,8 +2690,7 @@ async def _agent_reply(message, server_key):
     system_text = (SYSTEM_PROMPT + AGENT_SYSTEM_EXTRA
                    + _data_context(message.guild.id
                                    if message.guild else None))
-    message._agent_tool_ok = False
-    message._agent_tool_ran = False
+    _agent_tool_ok = False
     tool_details = []
     try:
         async with message.channel.typing():
@@ -2704,16 +2703,15 @@ async def _agent_reply(message, server_key):
                 if not calls:
                     text = "".join(p.get("text", "") for p in parts
                                    if isinstance(p, dict)).strip()
-                    return text[:1900] if text else None
+                    return (text[:1900] if text else None), _agent_tool_ok
                 contents.append({"role": "model", "parts": parts})
                 response_parts = []
                 for call in calls:
                     result = await _exec_tool(
                         message, server_key, call.get("name"),
                         call.get("args") or {})
-                    message._agent_tool_ran = True
                     if result.get("ok"):
-                        message._agent_tool_ok = True
+                        _agent_tool_ok = True
                     tool_details.append(
                         f"{call.get('name')}: {result.get('detail')}")
                     response_parts.append({"functionResponse": {
@@ -2722,12 +2720,13 @@ async def _agent_reply(message, server_key):
                 contents.append({"role": "user",
                                  "parts": response_parts})
             if tool_details:
-                return ("Dạ kết quả thực thi thật ạ:\n- "
-                        + "\n- ".join(tool_details))[:1900]
-            return None
+                return (("Dạ kết quả thực thi thật ạ:\n- "
+                         + "\n- ".join(tool_details))[:1900],
+                        _agent_tool_ok)
+            return None, _agent_tool_ok
     except Exception as e:
         print(f"Loi agent AI: {type(e).__name__}: {e}", flush=True)
-        return None
+        return None, _agent_tool_ok
 
 
 async def forward_request(message, kind):
@@ -2834,7 +2833,7 @@ async def on_message(message):
             if direct:
                 await message.reply(direct)
                 return
-            reply = await _agent_reply(
+            reply, agent_tool_ok = await _agent_reply(
                 message, SYSTEM_AI_CHANNELS[message.channel.id])
             if reply and any(k in reply for k in
                              ["chờ anh Khôi duyệt", "chờ Khôi duyệt",
@@ -2848,8 +2847,7 @@ async def on_message(message):
             # Guard chong hua suong (loi 22/12/2026): duong AI khong he
             # thuc thi thao tac nao, nen AI tu noi da gui/da tao/da sua/
             # da cong... la sai; thay bang cau noi ro chua thuc thi.
-            if reply and _ai_claims_done(reply) and not getattr(
-                    message, "_agent_tool_ok", False):
+            if reply and _ai_claims_done(reply) and not agent_tool_ok:
                 print(f"Guard hua suong chan AI reply: {reply[:200]}",
                       flush=True)
                 reply = ("Dạ phần này em chưa thực thi được tại chỗ ạ. "
