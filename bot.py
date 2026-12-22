@@ -245,9 +245,24 @@ def is_manager(member):
     return False
 
 
+# Chu trang tri/small-caps trong ten kenh Discord (vd ᴛʀᴏ̀-ᴄʜᴜʏᴇ̣̂ɴ)
+# khong tu phan ra bang NFKD, phai map tay ve chu thuong (loi 22/12/2026:
+# bot khong tim thay kenh ╭《💬》ᴛʀᴏ̀-ᴄʜᴜʏᴇ̣̂ɴ).
+_DECORATIVE_MAP = str.maketrans({
+    "ᴀ": "a", "ʙ": "b", "ᴄ": "c", "ᴅ": "d", "ᴇ": "e", "ꜰ": "f",
+    "ɢ": "g", "ʜ": "h", "ɪ": "i", "ᴊ": "j", "ᴋ": "k", "ʟ": "l",
+    "ᴍ": "m", "ɴ": "n", "ᴏ": "o", "ᴘ": "p", "ꞯ": "q", "ʀ": "r",
+    "ꜱ": "s", "ᴛ": "t", "ᴜ": "u", "ᴠ": "v", "ᴡ": "w", "ʏ": "y",
+    "ᴢ": "z", "ɑ": "a", "ɐ": "a", "ə": "e", "ɛ": "e", "ɡ": "g",
+    "ɩ": "i", "ɴ": "n", "ɔ": "o", "ʋ": "v", "ʌ": "v",
+})
+
+
 def _norm_text(text):
     """Bo dau, thuong hoa, gon khoang trang de so khop tu khoa/ten."""
-    text = unicodedata.normalize("NFD", (text or "").lower())
+    text = unicodedata.normalize("NFKC", text or "")
+    text = text.translate(_DECORATIVE_MAP)
+    text = unicodedata.normalize("NFD", text.lower())
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
     text = text.replace("đ", "d")
     return re.sub(r"\s+", " ", text).strip()
@@ -1297,7 +1312,8 @@ def _clean_send_content(raw):
     q = re.search(r'["“](.+?)["”]', raw, re.S)
     if q:
         return q.group(1).strip()
-    return raw.strip(' "')
+    # Ngoac kep cong cung chieu kieu “ ... “ thi boc hai dau
+    return raw.strip(' "“”').strip()
 
 
 def _norm_channel_name(name):
@@ -1312,6 +1328,11 @@ def _find_text_channel(guild, query):
     channels = list(getattr(guild, "text_channels", []) or [])
     if query.startswith("#") and query[1:].isdigit():
         cid = int(query[1:])
+    elif query.isdigit() and 17 <= len(query) <= 20:
+        cid = int(query)
+    else:
+        cid = None
+    if cid is not None:
         for ch in channels:
             if ch.id == cid:
                 return ch, []
@@ -1364,10 +1385,63 @@ def _extract_draft(content):
     return m.group(1).strip() if m else None
 
 
+# Lenh gui tin dang cho ID kenh (loi 22/12/2026): khong tim thay kenh
+# thi luu noi dung, lanh dao gui tiep ID/tag kenh la gui that ngay.
+_PENDING_SENDS = {}
+_PENDING_SEND_TTL = 600  # 10 phut
+
+
+def _channel_id_in_text(content):
+    """Lay ID kenh tu tag <#id> hoac so 17-20 chu so trong tin."""
+    text = re.sub(r"<@!?\d+>", " ", content or "")
+    m = re.search(r"<#(\d{17,20})>", text)
+    if m:
+        return int(m.group(1))
+    m = re.search(r"\b(\d{17,20})\b", text)
+    return int(m.group(1)) if m else None
+
+
+async def _resolve_channel(guild, cid):
+    channel = guild.get_channel(cid) if guild else None
+    if channel is None:
+        try:
+            channel = await client.fetch_channel(cid)
+        except discord.DiscordException:
+            channel = None
+    if channel is not None and guild is not None:
+        ch_guild = getattr(channel, "guild", None)
+        if ch_guild is not None and ch_guild.id != guild.id:
+            return None  # khong gui sang server khac
+    return channel
+
+
 async def _maybe_send_to_channel(message):
     """Lenh gui tin sang kenh khac trong cung server: gui ngay."""
     if not message.guild:
         return False
+    # Tin tiep theo chua ID/tag kenh cho lenh gui dang cho cua cung nguoi
+    key = (message.channel.id, message.author.id)
+    pending = _PENDING_SENDS.get(key)
+    if pending:
+        if pending["expires"] < time.time():
+            _PENDING_SENDS.pop(key, None)
+            pending = None
+        else:
+            cid = _channel_id_in_text(message.content)
+            if cid:
+                channel = await _resolve_channel(message.guild, cid)
+                if channel is None:
+                    await message.reply(
+                        f"Dạ em chưa mở được kênh có ID `{cid}` trong "
+                        "server này ạ, nội dung vẫn đang chờ. Anh/chị "
+                        "kiểm tra lại ID giúp em nhé ạ.")
+                    return True
+                await channel.send(pending["content"])
+                _PENDING_SENDS.pop(key, None)
+                await message.reply(
+                    f"Dạ em đã gửi vào kênh #{channel.name} nội dung: "
+                    f"\"{pending['content']}\" ạ.")
+                return True
     parsed = _parse_send_command(message.content)
     if not parsed:
         # Gui mau vua soan ('gui no vao kenh X'): lay mau bot soan gan
@@ -1394,11 +1468,15 @@ async def _maybe_send_to_channel(message):
         return False
     channel, candidates = _find_text_channel(message.guild, query)
     if channel is None:
+        # Luu lenh cho: lanh dao gui ID/tag kenh la gui that ngay
+        _PENDING_SENDS[(message.channel.id, message.author.id)] = {
+            "content": content, "query": query,
+            "expires": time.time() + _PENDING_SEND_TTL}
         names = ", ".join(f"#{c.name}" for c in candidates) or "không có"
         await message.reply(
             f"Dạ em chưa tìm thấy kênh \"{query}\" trong server này ạ. "
-            f"Các kênh gần nhất: {names}. Anh/chị chọn giúp em một kênh "
-            "trong số này nhé ạ.")
+            f"Các kênh gần nhất: {names}. Em đã giữ nội dung đang chờ; "
+            "anh/chị gửi ID kênh hoặc tag kênh giúp em, em gửi ngay ạ.")
         return True
     await channel.send(content)
     await message.reply(
@@ -1773,6 +1851,21 @@ async def forward_request(message, kind):
         f"trong kênh {message.channel.name}: {message.content}")
 
 
+_AI_DONE_CLAIMS = [
+    "da gui", "da tao", "da sua", "da chinh sua", "da chinh",
+    "da cong", "da tru", "da cap nhat", "da dang", "da xoa",
+    "da doi ten", "da gan", "da go role", "da kick", "da ban",
+    "da timeout", "da ap dung", "da thuc hien", "da xu ly xong",
+    "da hoan tat", "da gui truc tiep",
+]
+
+
+def _ai_claims_done(reply):
+    """AI tu khang dinh da lam xong viec (duong AI khong thuc thi gi)."""
+    norm = _norm_text(reply)
+    return any(k in norm for k in _AI_DONE_CLAIMS)
+
+
 @client.event
 async def on_message(message):
     if message.author.id == client.user.id:
@@ -1841,9 +1934,21 @@ async def on_message(message):
                              ["chờ anh Khôi duyệt", "chờ Khôi duyệt",
                               "ngoài kênh system-ai",
                               "không diễn ra trong kênh system-ai"]):
-                reply = ("Dạ em đã tiếp thu chỉ đạo của ban lãnh đạo và áp "
-                         "dụng ngay theo yêu cầu, không cần chờ duyệt "
-                         "thêm ạ.")
+                reply = ("Dạ em đã ghi nhận chỉ đạo của ban lãnh đạo ạ. "
+                         "Phần này em chưa thực thi được tại chỗ; "
+                         "anh/chị ra lệnh cụ thể giúp em (gửi vào kênh "
+                         "nào nội dung gì, sửa số nào thành bao nhiêu) "
+                         "là em làm ngay ạ.")
+            # Guard chong hua suong (loi 22/12/2026): duong AI khong he
+            # thuc thi thao tac nao, nen AI tu noi da gui/da tao/da sua/
+            # da cong... la sai; thay bang cau noi ro chua thuc thi.
+            if reply and _ai_claims_done(reply):
+                print(f"Guard hua suong chan AI reply: {reply[:200]}",
+                      flush=True)
+                reply = ("Dạ phần này em chưa thực thi được tại chỗ ạ. "
+                         "Anh/chị ra lệnh cụ thể giúp em (gửi vào kênh "
+                         "nào nội dung gì, tạo/sửa gì, số nào thành bao "
+                         "nhiêu) là em làm ngay và báo lại kết quả thật ạ.")
             await message.reply(reply or (
                 "Dạ em đã ghi nhận nguyên văn chỉ đạo của ban lãnh đạo. "
                 "Em chưa trích xuất được thao tác cụ thể để làm ngay "
