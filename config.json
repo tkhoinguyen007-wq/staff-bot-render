@@ -24,6 +24,19 @@
         "channel_name": "│《💬》ᴄʜᴀᴛ-ᴀᴅᴠɪꜱᴏʀ"
       },
       "updated_at": "2026-12-28 03:21"
+    },
+    {
+      "id": "lenh-dem-nguoc-ct",
+      "name": "Lenh dem nguoc ct",
+      "type": "auto_reply",
+      "enabled": true,
+      "params": {
+        "keywords": [
+          "?ct"
+        ],
+        "reply": "Nhận lệnh ?ct đếm ngược thời gian! Em sẽ theo dõi và báo hết giờ khi về 0 ạ."
+      },
+      "updated_at": "2026-12-28 03:32"
     }
   ],
   "taxi_mechanisms": [],
