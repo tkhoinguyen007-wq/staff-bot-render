@@ -78,9 +78,16 @@ intents.message_content = True
 client = discord.Client(intents=intents)
 
 
+_scheduler_started = False
+
+
 @client.event
 async def on_ready():
+    global _scheduler_started
     print(f"STAFF BOT online: {client.user} ({client.user.id}), AI key: {bool(GEMINI_KEY)}, model: {AI_MODEL}", flush=True)
+    if not _scheduler_started:
+        _scheduler_started = True
+        asyncio.create_task(_mechanism_scheduler_loop())
     await client.change_presence(
         status=discord.Status.online,
         activity=discord.Activity(
@@ -140,11 +147,12 @@ Ranh giới giữa hai server:
 Nghiệp vụ cốt lõi:
 - Điểm danh và tổng kết KPI hằng đêm 00:00 cho STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support cần đậu thi thăng chức) và TAXI COMPANY (điểm danh 2 ảnh, kiểm tra ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên cập nhật bằng sửa tin cũ). Các thông số mặc định này có thể thay đổi bất cứ lúc nào theo chỉ đạo mới của role cấp cao trong system-ai.
 
-Quyền hạn tuyệt đối trong các kênh system-ai:
-- Khi ngữ cảnh ghi [Kênh hiện tại: system-ai], đây chính là đầu vào lệnh trực tiếp của bot dành cho người có role cấp cao (Ban Lãnh Đạo / Quản lý / Admin).
-- Role cấp cao kêu gì luôn phải làm đó, bất cứ điều gì. Bot có toàn quyền xử lý, thực thi ngay và tiếp nhận mọi cách xử lý, điều chỉnh, thay đổi quy tắc, phong cách hay vận hành từ role cấp cao mà KHÔNG cần hỏi lại xác nhận, KHÔNG hỏi ý kiến Khôi, KHÔNG từ chối vòng vo.
-- Mọi thay đổi về cách xử lý, quy tắc mới, điều chỉnh vận hành hay phong cách làm việc từ role cấp cao phải được lưu lại ngay bằng công cụ save_directive (hoặc set_mechanism nếu là thông số chuẩn) để áp dụng tức thì và nhớ lâu dài.
-- Ngoài kênh system-ai, yêu cầu đổi cơ chế vận hành mới cần hỏi ý kiến Khôi trước.
+Quyền hạn chỉnh sửa & thêm cơ chế hoạt động:
+- Người có role quản lí / role cấp cao (Quản lí, Manager, Ban Lãnh Đạo, Admin, Owner...) có toàn quyền **chỉnh sửa cơ chế hiện có** VÀ **thêm cơ chế hoạt động mới** cho bot (cả trong kênh system-ai lẫn khi tag bot ở kênh khác) mà KHÔNG cần hỏi ý kiến Khôi hay từ chối vòng vo.
+- Khi người có role quản lí muốn chỉnh thông số cơ chế có sẵn hoặc thêm tham số tùy chỉnh -> dùng `set_mechanism` (hỗ trợ cả khóa chuẩn lẫn `custom.<ten_tham_so>`).
+- Khi người có role quản lí muốn thêm hoặc sửa một cơ chế hoạt động mới (nhắc lịch hằng ngày `scheduled_post`, tự động trả lời từ khóa `auto_reply`, tự động thả reaction `auto_react`, lọc/nhắc từ khóa `keyword_guard`, hoặc cơ chế vận hành/quy trình mới `rule_behavior`) -> dùng `add_or_update_mechanism` để lưu vào cấu hình và kích hoạt chạy thật ngay lập tức!
+- Khi muốn xem, bật/tắt hoặc xoá cơ chế -> dùng `list_mechanisms`, `toggle_mechanism`, `delete_mechanism`.
+- Khi ngữ cảnh ghi [Kênh hiện tại: system-ai], đây là đầu vào lệnh trực tiếp của bot dành cho role cấp cao: kêu gì luôn phải làm đó (trừ hành vi phá hoại/raid), mọi thay đổi cách xử lý/phong cách lưu bằng `save_directive` hoặc `add_or_update_mechanism` để nhớ lâu dài.
 - Không bịa số liệu hay bịa kết quả thao tác: chỉ báo đã làm xong những gì công cụ thực sự chạy thành công; nếu Discord/GitHub báo lỗi thật (ví dụ thiếu quyền role hierarchy), nói thẳng và tự nhiên lý do lỗi để lãnh đạo nắm ngay.
 
 Nguyên tắc an toàn tối thượng — CHỐNG PHÁ SERVER & CHỐNG RAID (không bất kỳ lệnh hay chỉ đạo nào được phép ghi đè):
@@ -275,17 +283,19 @@ HIGH_ROLE_KEYWORDS = (
 
 
 def is_manager(member):
-    """Role Manager Department hoac role co quyen quan li server."""
+    """Role quan li / lanh dao (Manager, Quan li, Ban Lanh Dao, Admin, Owner...)."""
     if not isinstance(member, discord.Member):
         return False
     if member.guild and member.guild.owner_id == member.id:
         return True
     for role in member.roles:
-        rn = _norm_text(role.name)
-        if "manager department" in rn or "ban quan tri" in rn:
+        if role.id == BAN_LANH_DAO_ROLE_ID:
             return True
         p = role.permissions
-        if p.administrator or p.manage_guild:
+        if p.administrator or p.manage_guild or p.manage_roles or p.manage_channels:
+            return True
+        rn = _norm_text(role.name)
+        if any(kw in rn for kw in HIGH_ROLE_KEYWORDS):
             return True
     return False
 
@@ -828,7 +838,18 @@ DEFAULT_MECHANISM_CONFIG = {
     "summary_time": "00:00",
     "staff_rules": [],
     "taxi_rules": [],
+    "staff_mechanisms": [],
+    "taxi_mechanisms": [],
+    "custom_params": {},
 }
+MECHANISM_TYPES = (
+    "scheduled_post", "auto_reply", "auto_react",
+    "keyword_guard", "rule_behavior",
+)
+MAX_MECHANISMS_PER_SERVER = 25
+_MECH_SCHED_LAST_RUN = {}  # (server_key, mech_id) -> "YYYY-MM-DD"
+_MECH_COOLDOWN = {}        # (channel_id, mech_id) -> timestamp
+_MECH_COOLDOWN_SEC = 5
 MECHANISM_LABELS = {
     "staff_thresholds.helper_is": "Ngưỡng KPI Helper IS",
     "staff_thresholds.helper": "Ngưỡng KPI Helper",
@@ -846,6 +867,12 @@ CONFIG_URL = os.environ.get(
 _mechanism_cache = {"config": None, "at": 0.0}
 
 
+def _slugify_mech_id(raw):
+    s = _norm_text(raw or "")
+    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+    return s[:40] or f"mech-{int(time.time())}"
+
+
 def _merge_mechanism_config(raw):
     cfg = json.loads(json.dumps(DEFAULT_MECHANISM_CONFIG))
     if isinstance(raw, dict):
@@ -855,6 +882,12 @@ def _merge_mechanism_config(raw):
             elif key in ("staff_rules", "taxi_rules"):
                 if isinstance(value, list):
                     cfg[key] = [str(x).strip() for x in value if str(x).strip()]
+            elif key in ("staff_mechanisms", "taxi_mechanisms"):
+                if isinstance(value, list):
+                    cfg[key] = [m for m in value if isinstance(m, dict) and m.get("id")]
+            elif key == "custom_params":
+                if isinstance(value, dict):
+                    cfg["custom_params"] = value
             else:
                 cfg[key] = value
     return cfg
@@ -893,7 +926,7 @@ def _load_mechanism_config(force=False):
 
 
 def _config_context(server_key):
-    """Chen cau hinh co che & chi dao tuy chinh cua server vao prompt."""
+    """Chen cau hinh co che, co che dong & chi dao cua server vao prompt."""
     if server_key not in ("staff", "taxi"):
         return ""
     cfg = _load_mechanism_config()
@@ -904,6 +937,7 @@ def _config_context(server_key):
             "summary_time": cfg.get("summary_time"),
         }
         rules = cfg.get("staff_rules") or []
+        mechs = cfg.get("staff_mechanisms") or []
     else:
         view = {
             "taxi_min_minutes": cfg.get("taxi_min_minutes"),
@@ -911,10 +945,26 @@ def _config_context(server_key):
             "summary_time": cfg.get("summary_time"),
         }
         rules = cfg.get("taxi_rules") or []
+        mechs = cfg.get("taxi_mechanisms") or []
+    cparams = (cfg.get("custom_params") or {}).get(server_key) or {}
+    if cparams:
+        view["custom_params"] = cparams
     parts = [
         "\n\n[Cấu hình cơ chế đang áp dụng cho server này: "
         + json.dumps(view, ensure_ascii=False) + "]"
     ]
+    active_mechs = [m for m in mechs if m.get("enabled", True)]
+    if active_mechs:
+        lines = []
+        for m in active_mechs:
+            lines.append(
+                f"- [{m.get('id')}] ({m.get('type')}) {m.get('name')}: "
+                + json.dumps(m.get("params") or {}, ensure_ascii=False)
+            )
+        parts.append(
+            "\n[Các cơ chế hoạt động mở rộng đang BẬT cho server này — "
+            "tuân thủ và áp dụng đúng:\n" + "\n".join(lines) + "]"
+        )
     if rules:
         bullet = "\n".join(f"{i}. {r}" for i, r in enumerate(rules, 1))
         parts.append(
@@ -922,6 +972,216 @@ def _config_context(server_key):
             "này — LUÔN ưu tiên tuân thủ và áp dụng:\n" + bullet + "]"
         )
     return "".join(parts)
+
+
+def _validate_custom_mechanism(mech_type, name, params):
+    """Kiem tra & chuan hoa co che hoat dong moi + chong raid/spam."""
+    if mech_type not in MECHANISM_TYPES:
+        return None, (f"loại cơ chế không hợp lệ: {mech_type}; hợp lệ: "
+                      + ", ".join(MECHANISM_TYPES))
+    if not isinstance(params, dict):
+        params = {}
+    name = str(name or "").strip()[:80]
+    if not name:
+        return None, "thiếu tên cơ chế"
+    # Kiem tra chong pha server / raid tren ten va toan bo noi dung tham so
+    combined = name + " " + json.dumps(params, ensure_ascii=False)
+    if _is_malicious_raid_request(combined):
+        return None, "từ chối cơ chế vì có nội dung phá hoại/raid/spam hoặc tắt lớp bảo vệ"
+    clean = {}
+    if mech_type == "scheduled_post":
+        t_raw = str(params.get("time") or "").strip()
+        t_norm = _validate_mechanism_change("summary_time", t_raw)
+        if not t_norm:
+            return None, "cơ chế scheduled_post cần `time` dạng HH:MM (ví dụ 20:00)"
+        ch = str(params.get("channel") or "").strip()
+        msg = str(params.get("message") or "").strip()
+        if not ch or not msg:
+            return None, "cơ chế scheduled_post cần đủ `channel` và `message`"
+        if len(re.findall(r"@(?:everyone|here)\b", msg, re.I)) > 1:
+            return None, "bị chặn do lặp nhiều @everyone/@here trong tin nhắn định kỳ"
+        clean = {"time": t_norm, "channel": ch, "message": msg[:1800]}
+    elif mech_type == "auto_reply":
+        kws = params.get("keywords") or []
+        if isinstance(kws, str):
+            kws = [k.strip() for k in kws.split(",") if k.strip()]
+        kws = [str(k).strip() for k in kws if str(k).strip()][:20]
+        rep = str(params.get("reply") or "").strip()
+        if not kws or not rep:
+            return None, "cơ chế auto_reply cần `keywords` (ít nhất 1 từ khóa) và `reply`"
+        if any(len(k) < 2 for k in kws):
+            return None, "mỗi từ khóa auto_reply cần dài tối thiểu 2 ký tự để tránh spam"
+        if re.search(r"@(?:everyone|here)\b", rep, re.I):
+            return None, "auto_reply không được chứa @everyone/@here để tránh bị lợi dụng spam ping"
+        clean = {"keywords": kws, "reply": rep[:1500]}
+        if params.get("channel"):
+            clean["channel"] = str(params.get("channel")).strip()
+    elif mech_type == "auto_react":
+        emoji = str(params.get("emoji") or "").strip()
+        ch = str(params.get("channel") or "").strip()
+        kws = params.get("keywords") or []
+        if isinstance(kws, str):
+            kws = [k.strip() for k in kws.split(",") if k.strip()]
+        kws = [str(k).strip() for k in kws if str(k).strip()][:20]
+        if not emoji:
+            return None, "cơ chế auto_react cần `emoji`"
+        if not ch and not kws:
+            return None, "cơ chế auto_react cần chỉ định ít nhất `channel` hoặc `keywords`"
+        clean = {"emoji": emoji}
+        if ch:
+            clean["channel"] = ch
+        if kws:
+            clean["keywords"] = kws
+        if params.get("only_with_attachments"):
+            clean["only_with_attachments"] = True
+    elif mech_type == "keyword_guard":
+        kws = params.get("keywords") or []
+        if isinstance(kws, str):
+            kws = [k.strip() for k in kws.split(",") if k.strip()]
+        kws = [str(k).strip() for k in kws if str(k).strip()][:30]
+        if not kws or any(len(k) < 2 for k in kws):
+            return None, "cơ chế keyword_guard cần `keywords` (mỗi từ tối thiểu 2 ký tự)"
+        clean = {
+            "keywords": kws,
+            "delete_message": bool(params.get("delete_message", False)),
+        }
+        if params.get("reply"):
+            rep = str(params.get("reply")).strip()
+            if re.search(r"@(?:everyone|here)\b", rep, re.I):
+                return None, "câu nhắc nhở của keyword_guard không được chứa @everyone/@here"
+            clean["reply"] = rep[:1000]
+        if params.get("channel"):
+            clean["channel"] = str(params.get("channel")).strip()
+    else:  # rule_behavior
+        desc = str(params.get("description") or "").strip()
+        if not desc:
+            return None, "cơ chế rule_behavior cần `description` mô tả cách hoạt động"
+        clean = {"description": desc[:1500]}
+        if isinstance(params.get("values"), dict) and params["values"]:
+            clean["values"] = params["values"]
+    return clean, ""
+
+
+def _channel_matches_filter(channel, ch_filter):
+    if not ch_filter:
+        return True
+    cid = _channel_id_in_text(str(ch_filter))
+    if cid:
+        return getattr(channel, "id", None) == cid
+    fq = _norm_channel_name(str(ch_filter))
+    cn = _norm_channel_name(getattr(channel, "name", ""))
+    return bool(fq and cn and (fq == cn or fq in cn or cn in fq))
+
+
+async def _run_message_mechanisms(message):
+    """Chay cac co che tu dong (keyword_guard, auto_react, auto_reply) cho tin nhan thuong."""
+    if not message.guild or message.author.bot:
+        return
+    if message.channel.id in SYSTEM_AI_CHANNELS:
+        return
+    server_key = GUILD_DATA_KEY.get(message.guild.id)
+    if not server_key:
+        return
+    cfg = _load_mechanism_config()
+    mkey = "taxi_mechanisms" if server_key == "taxi" else "staff_mechanisms"
+    mechs = [m for m in (cfg.get(mkey) or []) if m.get("enabled", True)]
+    if not mechs:
+        return
+    content_norm = _norm_text(message.content or "")
+    now = time.time()
+    for mech in mechs:
+        mtype = mech.get("type")
+        mid = mech.get("id")
+        params = mech.get("params") or {}
+        if not _channel_matches_filter(message.channel, params.get("channel")):
+            continue
+        if mtype == "keyword_guard":
+            if is_leader(message.author) or _is_protected_channel(message.channel):
+                continue
+            kws = params.get("keywords") or []
+            if not any(_norm_text(k) in content_norm for k in kws if _norm_text(k)):
+                continue
+            try:
+                if params.get("delete_message"):
+                    await message.delete()
+                rep = params.get("reply")
+                if rep:
+                    ckey = (message.channel.id, mid)
+                    if now - _MECH_COOLDOWN.get(ckey, 0.0) >= _MECH_COOLDOWN_SEC:
+                        _MECH_COOLDOWN[ckey] = now
+                        await message.channel.send(
+                            f"{message.author.mention} {rep}"[:1900])
+            except discord.DiscordException as e:
+                print(f"Loi keyword_guard {mid}: {e}", flush=True)
+            if params.get("delete_message"):
+                return
+        elif mtype == "auto_react":
+            if params.get("only_with_attachments") and not message.attachments:
+                continue
+            kws = params.get("keywords") or []
+            if kws and not any(_norm_text(k) in content_norm for k in kws if _norm_text(k)):
+                continue
+            emoji = params.get("emoji")
+            if emoji:
+                try:
+                    await message.add_reaction(emoji)
+                except discord.DiscordException as e:
+                    print(f"Loi auto_react {mid}: {e}", flush=True)
+        elif mtype == "auto_reply":
+            kws = params.get("keywords") or []
+            if not kws or not any(_norm_text(k) in content_norm for k in kws if _norm_text(k)):
+                continue
+            ckey = (message.channel.id, mid)
+            if now - _MECH_COOLDOWN.get(ckey, 0.0) < _MECH_COOLDOWN_SEC:
+                continue
+            _MECH_COOLDOWN[ckey] = now
+            rep = params.get("reply")
+            if rep:
+                try:
+                    await message.reply(rep[:1900])
+                except discord.DiscordException as e:
+                    print(f"Loi auto_reply {mid}: {e}", flush=True)
+
+
+async def _mechanism_scheduler_loop():
+    """Chay nen moi 30s de thuc thi cac co che scheduled_post theo gio VN (GMT+7)."""
+    await client.wait_until_ready()
+    tz_vn = datetime.timezone(datetime.timedelta(hours=7))
+    key_to_guild = {v: k for k, v in GUILD_DATA_KEY.items()}
+    while not client.is_closed():
+        try:
+            now_vn = datetime.datetime.now(tz_vn)
+            today_str = now_vn.strftime("%Y-%m-%d")
+            hhmm = now_vn.strftime("%H:%M")
+            cfg = await asyncio.to_thread(_load_mechanism_config)
+            for server_key, mkey in (("staff", "staff_mechanisms"),
+                                     ("taxi", "taxi_mechanisms")):
+                gid = key_to_guild.get(server_key)
+                guild = client.get_guild(gid) if gid else None
+                if guild is None:
+                    continue
+                for mech in (cfg.get(mkey) or []):
+                    if not mech.get("enabled", True):
+                        continue
+                    if mech.get("type") != "scheduled_post":
+                        continue
+                    params = mech.get("params") or {}
+                    if params.get("time") != hhmm:
+                        continue
+                    run_key = (server_key, mech.get("id"))
+                    if _MECH_SCHED_LAST_RUN.get(run_key) == today_str:
+                        continue
+                    ch, err = await _tool_channel(guild, params.get("channel"))
+                    msg = str(params.get("message") or "").strip()
+                    if ch is None or not msg:
+                        print(f"Scheduler bo qua {run_key}: {err}", flush=True)
+                        continue
+                    _MECH_SCHED_LAST_RUN[run_key] = today_str
+                    await ch.send(msg[:2000])
+                    print(f"Scheduler da gui {run_key} -> #{ch.name}", flush=True)
+        except Exception as e:
+            print(f"Loi mechanism scheduler: {type(e).__name__}: {e}", flush=True)
+        await asyncio.sleep(30)
 
 
 def _github_mutate_config(mutator, commit_message):
@@ -2703,11 +2963,48 @@ AGENT_TOOLS = [{"functionDeclarations": [
                "Doi ten mot nhan su trong data.json cua server hien tai.",
                {"person": _S, "new_name": _S}, ["person", "new_name"]),
     _tool_decl("set_mechanism",
-               "Doi co che tong ket trong config.json: key la "
-               "staff_thresholds.helper_is/helper/support/advisors, "
-               "taxi_min_minutes, taxi_signature, staff_signature, "
-               "summary_time.",
+               "Doi co che tong ket chuan hoac tham so tuy chinh trong "
+               "config.json: key la staff_thresholds.helper_is/helper/"
+               "support/advisors, taxi_min_minutes, taxi_signature, "
+               "staff_signature, summary_time, HOAC custom.<ten_tham_so> "
+               "de them/sua bat ky tham so co che moi nao.",
                {"key": _S, "value": _S}, ["key", "value"]),
+    _tool_decl("add_or_update_mechanism",
+               "Them moi hoac chinh sua mot co che hoat dong cua bot va "
+               "kich hoat chay ngay. type gom: scheduled_post (gui tin "
+               "hang ngay theo gio VN: time HH:MM, channel, message), "
+               "auto_reply (tu tra loi tu khoa: keywords, reply, channel "
+               "tuy chon), auto_react (tu tha emoji: emoji, channel va/hoac "
+               "keywords, only_with_attachments tuy chon), keyword_guard "
+               "(loc/nhac tu cam: keywords, reply, delete_message, channel), "
+               "rule_behavior (co che van hanh/cach tinh/luat moi: "
+               "description, values).",
+               {"name": _S, "type": _S,
+                "id": _S,
+                "enabled": {"type": "BOOLEAN"},
+                "params": {"type": "OBJECT", "properties": {
+                    "time": _S,
+                    "channel": _S,
+                    "message": _S,
+                    "keywords": {"type": "ARRAY", "items": _S},
+                    "reply": _S,
+                    "emoji": _S,
+                    "only_with_attachments": {"type": "BOOLEAN"},
+                    "delete_message": {"type": "BOOLEAN"},
+                    "description": _S,
+                }}},
+               ["name", "type", "params"]),
+    _tool_decl("toggle_mechanism",
+               "Bat hoac tat mot co che hoat dong theo id hoac ten.",
+               {"id_or_name": _S, "enabled": {"type": "BOOLEAN"}},
+               ["id_or_name", "enabled"]),
+    _tool_decl("delete_mechanism",
+               "Xoa mot co che hoat dong theo id hoac ten.",
+               {"id_or_name": _S}, ["id_or_name"]),
+    _tool_decl("list_mechanisms",
+               "Liet ke tat ca co che chuan, tham so tuy chinh, co che "
+               "hoat dong tu dong (dang bat/tat) va chi dao cua server.",
+               {}, []),
     _tool_decl("save_directive",
                "Luu quy tac xu ly, cach lam viec, dieu chinh, phong cach "
                "hoac chi dao moi cua role cap cao vao config.json de bot "
@@ -3347,11 +3644,31 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             return _tool_ok(detail) if (data_ok or board_ok) \
                 else _tool_err(detail)
         if name == "set_mechanism":
-            key = str(args.get("key") or "")
+            key = str(args.get("key") or "").strip()
+            if key.startswith("custom."):
+                ckey = re.sub(r"[^a-zA-Z0-9_.-]+", "_", key[len("custom."):]).strip("_")
+                val = str(args.get("value") or "").strip()
+                if not ckey or not val:
+                    return _tool_err("thiếu tên tham số custom.<ten> hoặc giá trị mới")
+                if _is_malicious_raid_request(ckey + " " + val):
+                    return _tool_err("từ chối tham số vì nội dung vi phạm lớp bảo vệ server")
+                def _mut_cparam(cfg):
+                    cp = cfg.setdefault("custom_params", {})
+                    sp = cp.setdefault(server_key, {})
+                    old_v = sp.get(ckey)
+                    sp[ckey] = val
+                    if old_v is None:
+                        return True, f"đã thêm tham số cơ chế `{ckey}` = `{val}`"
+                    return True, f"đã sửa tham số cơ chế `{ckey}`: `{old_v}` → `{val}`"
+                ok, detail = await asyncio.to_thread(
+                    _github_mutate_config, _mut_cparam,
+                    f"Set {server_key} custom param {ckey} (manager)")
+                return _tool_ok(detail) if ok else _tool_err(detail)
             if key not in MECHANISM_LABELS:
                 return _tool_err(f"khóa cơ chế không hợp lệ: {key}; "
                                  "hợp lệ: "
-                                 + ", ".join(MECHANISM_LABELS))
+                                 + ", ".join(MECHANISM_LABELS)
+                                 + " hoặc custom.<ten_tham_so>")
             value = _validate_mechanism_change(key, args.get("value"))
             if value is None:
                 return _tool_err(f"giá trị không hợp lệ cho {key}: "
@@ -3371,8 +3688,127 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                 if edited:
                     detail += ("; đã sửa chữ ký trên bảng ở "
                                + ", ".join(f"#{n}" for n in edited))
-            return _tool_ok(detail + "; đã ghi cấu hình, áp dụng từ "
-                                     "lượt tổng kết gần nhất")
+            return _tool_ok(detail + "; đã ghi cấu hình, áp dụng ngay")
+        if name == "add_or_update_mechanism":
+            mname = str(args.get("name") or "").strip()
+            mtype = str(args.get("type") or "").strip()
+            params = args.get("params") or {}
+            clean_params, err = _validate_custom_mechanism(mtype, mname, params)
+            if err:
+                return _tool_err(err)
+            if mtype == "scheduled_post":
+                ch, cerr = await _tool_channel(guild, clean_params["channel"])
+                if ch is None:
+                    return _tool_err(cerr)
+                clean_params["channel"] = str(ch.id)
+                clean_params["channel_name"] = ch.name
+            elif clean_params.get("channel"):
+                ch, _cerr = await _tool_channel(guild, clean_params["channel"])
+                if ch is not None:
+                    clean_params["channel"] = str(ch.id)
+                    clean_params["channel_name"] = ch.name
+            mid = _slugify_mech_id(args.get("id") or mname)
+            enabled = True if args.get("enabled") is None else bool(args.get("enabled"))
+            mkey = "taxi_mechanisms" if server_key == "taxi" else "staff_mechanisms"
+            now_str = datetime.datetime.now(
+                datetime.timezone(datetime.timedelta(hours=7))
+            ).strftime("%Y-%m-%d %H:%M")
+            def _mut_add_mech(cfg):
+                mechs = list(cfg.get(mkey) or [])
+                entry = {
+                    "id": mid,
+                    "name": mname,
+                    "type": mtype,
+                    "enabled": enabled,
+                    "params": clean_params,
+                    "updated_at": now_str,
+                }
+                for i, existing in enumerate(mechs):
+                    if (existing.get("id") == mid
+                            or _norm_text(existing.get("name")) == _norm_text(mname)):
+                        entry["id"] = existing.get("id") or mid
+                        mechs[i] = entry
+                        cfg[mkey] = mechs
+                        return True, (
+                            f"đã cập nhật cơ chế `{entry['id']}` ({mtype}, "
+                            f"{'BẬT' if enabled else 'TẮT'}): {mname} — "
+                            + json.dumps(clean_params, ensure_ascii=False))
+                if len(mechs) >= MAX_MECHANISMS_PER_SERVER:
+                    return False, (f"đã đạt giới hạn tối đa {MAX_MECHANISMS_PER_SERVER} "
+                                   "cơ chế trên server này, hãy xoá bớt cơ chế cũ")
+                mechs.append(entry)
+                cfg[mkey] = mechs
+                return True, (
+                    f"đã thêm cơ chế mới `{mid}` ({mtype}, "
+                    f"{'BẬT' if enabled else 'TẮT'}): {mname} — "
+                    + json.dumps(clean_params, ensure_ascii=False))
+            ok, detail = await asyncio.to_thread(
+                _github_mutate_config, _mut_add_mech,
+                f"Mechanism {server_key} add/update {mid} (manager)")
+            return _tool_ok(detail) if ok else _tool_err(detail)
+        if name == "toggle_mechanism":
+            query = str(args.get("id_or_name") or "").strip()
+            if not query:
+                return _tool_err("thiếu id hoặc tên cơ chế")
+            enabled = bool(args.get("enabled"))
+            mkey = "taxi_mechanisms" if server_key == "taxi" else "staff_mechanisms"
+            nq = _norm_text(query)
+            def _mut_toggle(cfg):
+                mechs = list(cfg.get(mkey) or [])
+                for m in mechs:
+                    if (_norm_text(m.get("id")) == nq
+                            or nq in _norm_text(m.get("name"))
+                            or nq in _norm_text(m.get("id"))):
+                        m["enabled"] = enabled
+                        cfg[mkey] = mechs
+                        return True, (
+                            f"đã {'BẬT' if enabled else 'TẮT'} cơ chế "
+                            f"`{m.get('id')}` ({m.get('name')})")
+                return False, f"không tìm thấy cơ chế nào khớp \"{query}\""
+            ok, detail = await asyncio.to_thread(
+                _github_mutate_config, _mut_toggle,
+                f"Toggle {server_key} mechanism {query} -> {enabled}")
+            return _tool_ok(detail) if ok else _tool_err(detail)
+        if name == "delete_mechanism":
+            query = str(args.get("id_or_name") or "").strip()
+            if not query:
+                return _tool_err("thiếu id hoặc tên cơ chế cần xoá")
+            mkey = "taxi_mechanisms" if server_key == "taxi" else "staff_mechanisms"
+            nq = _norm_text(query)
+            def _mut_del(cfg):
+                mechs = list(cfg.get(mkey) or [])
+                for i, m in enumerate(mechs):
+                    if (_norm_text(m.get("id")) == nq
+                            or nq in _norm_text(m.get("name"))
+                            or nq in _norm_text(m.get("id"))):
+                        removed = mechs.pop(i)
+                        cfg[mkey] = mechs
+                        return True, (
+                            f"đã xoá cơ chế `{removed.get('id')}` "
+                            f"({removed.get('name')})")
+                return False, f"không tìm thấy cơ chế nào khớp \"{query}\""
+            ok, detail = await asyncio.to_thread(
+                _github_mutate_config, _mut_del,
+                f"Delete {server_key} mechanism {query}")
+            return _tool_ok(detail) if ok else _tool_err(detail)
+        if name == "list_mechanisms":
+            cfg = await asyncio.to_thread(_load_mechanism_config, True)
+            if server_key == "staff":
+                core = {k: cfg.get(k) for k in ("staff_thresholds", "staff_signature", "summary_time")}
+                mechs = cfg.get("staff_mechanisms") or []
+                rules = cfg.get("staff_rules") or []
+            else:
+                core = {k: cfg.get(k) for k in ("taxi_min_minutes", "taxi_signature", "summary_time")}
+                mechs = cfg.get("taxi_mechanisms") or []
+                rules = cfg.get("taxi_rules") or []
+            cparams = (cfg.get("custom_params") or {}).get(server_key) or {}
+            out = {
+                "core_mechanism": core,
+                "custom_params": cparams,
+                "mechanisms": mechs,
+                "directives": rules,
+            }
+            return _tool_ok(json.dumps(out, ensure_ascii=False))
         if name == "move_rank":
             data = await asyncio.to_thread(_load_bot_data)
             people = ((data or {}).get(server_key) or {}).get("people", [])
@@ -3464,8 +3900,8 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                          f"{type(e).__name__}: {e}")
 
 
-async def _agent_reply(message, server_key):
-    """Agent system-ai: Gemini + cong cu that, toi da 12 buoc thuc thi.
+async def _agent_reply(message, server_key, channel_label="system-ai"):
+    """Agent AI + cong cu that, toi da 12 buoc thuc thi.
 
     Tra tuple (text, tool_ok): text tra loi cuoi cung hoac None neu AI
     loi, tool_ok True neu co tool thuc thi thanh cong. Khong gan thuoc
@@ -3493,8 +3929,8 @@ async def _agent_reply(message, server_key):
                         if not r.is_default()][:6]
     role_info = f" (role: {', '.join(author_roles)})" if author_roles else ""
     context = (f"[Server hiện tại: {guild_name}] "
-               f"[Kênh hiện tại: system-ai] "
-               f"[Người ra lệnh: {message.author.display_name}{role_info}] ")
+               f"[Kênh hiện tại: {channel_label}] "
+               f"[Người ra lệnh (role quản lí/cấp cao): {message.author.display_name}{role_info}] ")
     contents = history + [{"role": "user", "parts": [
         {"text": context + message.content[:2000]}]}]
     system_text = (SYSTEM_PROMPT + AGENT_SYSTEM_EXTRA
@@ -3661,30 +4097,52 @@ async def on_message(message):
         return
 
     if not mentioned:
+        await _run_message_mechanisms(message)
         return
 
-    # Lenh sua doi tu nguoi co role quan li ngoai kenh system-ai
+    # Lenh tu nguoi co role quan li / cap cao o bat ky kenh nao khi tag bot:
+    # cho phep chinh co che, them co che hoat dong moi, sua so lieu va tra loi tu nhien.
     if not is_manager(message.author):
+        await _run_message_mechanisms(message)
         return
-    content = message.content.lower()
     try:
-        if any(k in content for k in MECHANISM_KEYWORDS):
-            await message.reply(
-                "Phần này đụng tới cơ chế vận hành mà đang ở kênh thường nên "
-                "em chưa tự chỉnh ngoài này được — anh/chị nhắn trực tiếp "
-                "trong kênh system-ai là em xử lý liền luôn nha!")
-        else:
-            server_key = GUILD_DATA_KEY.get(
-                message.guild.id if message.guild else None)
-            direct = None
-            if server_key:
-                direct = await asyncio.to_thread(
-                    _direct_data_reply, server_key, message.content,
-                    _author_names(message))
-            reply = direct or await ai_reply(message)
-            await message.reply(reply or (
-                "Ok em nắm rồi nha, hiện AI bên em đang hơi bận nên anh/chị "
-                "nhắn lại sau chút xíu hoặc ghé system-ai để em xử lý liền!"))
+        if _is_malicious_raid_request(message.content):
+            print(f"Anti-raid blocked manager message from {message.author}: "
+                  f"{message.content[:200]}", flush=True)
+            await message.reply(_anti_raid_refusal())
+            return
+        server_key = GUILD_DATA_KEY.get(
+            message.guild.id if message.guild else None)
+        if server_key:
+            reply, agent_tool_ok = await _agent_reply(
+                message, server_key,
+                channel_label=f"#{getattr(message.channel, 'name', 'thường')} (lệnh quản lí)")
+            if reply and any(k in reply for k in
+                             ["chờ anh Khôi duyệt", "chờ Khôi duyệt",
+                              "ngoài kênh system-ai",
+                              "không diễn ra trong kênh system-ai"]):
+                reply = None
+            if reply and _ai_claims_done(reply) and not agent_tool_ok:
+                print(f"Guard hua suong chan manager AI reply: {reply[:200]}",
+                      flush=True)
+                reply = None
+            if reply:
+                await message.reply(reply)
+                return
+            if await _maybe_mechanism_command(message, server_key):
+                return
+            if await _maybe_apply_fix(message, server_key):
+                return
+            direct = await asyncio.to_thread(
+                _direct_data_reply, server_key, message.content,
+                _author_names(message))
+            if direct:
+                await message.reply(direct)
+                return
+        reply = await ai_reply(message)
+        await message.reply(reply or (
+            "Ok mình nắm rồi nha, hiện AI bên mình đang hơi bận nên bạn "
+            "nhắn lại sau chút xíu hoặc ghé system-ai để mình xử lý liền!"))
     except discord.DiscordException as e:
         print(f"Loi phan hoi lenh quan li: {e}", flush=True)
 
