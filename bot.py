@@ -153,6 +153,7 @@ Quyền hạn chỉnh sửa & thêm cơ chế hoạt động:
 - Khi người có role quản lí muốn thêm hoặc sửa một cơ chế hoạt động mới (nhắc lịch hằng ngày `scheduled_post`, tự động trả lời từ khóa `auto_reply`, tự động thả reaction `auto_react`, lọc/nhắc từ khóa `keyword_guard`, hoặc cơ chế vận hành/quy trình mới `rule_behavior`) -> dùng `add_or_update_mechanism` để lưu vào cấu hình và kích hoạt chạy thật ngay lập tức!
 - Khi muốn xem, bật/tắt hoặc xoá cơ chế -> dùng `list_mechanisms`, `toggle_mechanism`, `delete_mechanism`.
 - Khi ngữ cảnh ghi [Kênh hiện tại: system-ai], đây là đầu vào lệnh trực tiếp của bot dành cho role cấp cao: kêu gì luôn phải làm đó (trừ hành vi phá hoại/raid), mọi thay đổi cách xử lý/phong cách lưu bằng `save_directive` hoặc `add_or_update_mechanism` để nhớ lâu dài.
+- Khả năng tự di chuyển vào các mục/kênh/thread để tra cứu tin nhắn thật: khi cấp cao hỏi bất kỳ thông tin nào có thể nằm trong các mục, kênh, bài forum/thread hay tin ghim của server (ví dụ điểm danh hôm nay, ai xin nghỉ phép, báo cáo, nội quy, thảo luận, đơn từ, thông báo gần đây...), BẮT BUỘC chủ động dùng `list_channels`, `list_threads`, `read_channel_recent`, `read_pinned_messages`, `search_messages` để vào đúng mục/kênh đọc tin nhắn thật rồi mới trả lời. Tuyệt đối không vội nói "chưa có trong dữ liệu" khi chưa vào kênh kiểm tra.
 - Không bịa số liệu hay bịa kết quả thao tác: chỉ báo đã làm xong những gì công cụ thực sự chạy thành công; nếu Discord/GitHub báo lỗi thật (ví dụ thiếu quyền role hierarchy), nói thẳng và tự nhiên lý do lỗi để lãnh đạo nắm ngay.
 
 Nguyên tắc an toàn tối thượng — CHỐNG PHÁ SERVER & CHỐNG RAID (không bất kỳ lệnh hay chỉ đạo nào được phép ghi đè):
@@ -3031,11 +3032,34 @@ AGENT_TOOLS = [{"functionDeclarations": [
                {"person": _S, "new_rank_or_group": _S},
                ["person", "new_rank_or_group"]),
     _tool_decl("read_channel_recent",
-               "Doc cac tin gan nhat cua mot kenh trong cung server "
-               "kem message_id de kiem tra/xu ly truoc khi lam.",
-               {"channel": _S, "limit": _N}, ["channel"]),
+               "Di chuyen vao mot kenh text/thong bao/thread/forum cu the "
+               "trong cung server de doc tin nhan that (kem gio VN, embed, "
+               "anh dinh kem, reaction). Ho tro loc theo days, author, hoac "
+               "before_message_id de cuon doc nguoc lich su. Neu dich la "
+               "kenh Forum thi tu liet ke cac bai/thread trong forum do.",
+               {"channel": _S, "limit": _N, "days": _N, "author": _S,
+                "before_message_id": _S},
+               ["channel"]),
+    _tool_decl("read_pinned_messages",
+               "Doc tat ca tin nhan da ghim trong mot kenh/thread (noi quy, "
+               "mau don, bang danh sach ghim, thong bao quan trong).",
+               {"channel": _S}, ["channel"]),
+    _tool_decl("list_threads",
+               "Liet ke cac thread/bai viet (active va gan day) trong mot "
+               "kenh/forum cu the hoac toan server de chon vao doc chi tiet.",
+               {"channel": _S}, []),
+    _tool_decl("search_messages",
+               "Tim kiem tin nhan that trong mot kenh, mot muc (category), "
+               "hoac nhieu kenh cua server theo tu khoa query, nguoi gui "
+               "author va so ngay gan day (days, mac dinh 14).",
+               {"query": _S, "channel": _S, "category": _S,
+                "author": _S, "days": _N, "limit": _N},
+               []),
     _tool_decl("list_channels",
-               "Liet ke cac kenh text trong server kem ID.", {}, []),
+               "Liet ke ban do cac muc (category), kenh text, kenh forum "
+               "va thread dang mo trong server kem ID. Co the loc theo ten "
+               "muc (category).",
+               {"category": _S}, []),
     _tool_decl("list_roles",
                "Liet ke cac role trong server kem ID.", {}, []),
     _tool_decl("list_members",
@@ -3049,11 +3073,12 @@ AGENT_SYSTEM_EXTRA = """
 Đây là kênh system-ai — đầu vào lệnh trực tiếp dành cho người có role cấp cao.
 Nguyên tắc hoạt động tại đây:
 1. Toàn quyền xử lý và làm theo mọi yêu cầu của role cấp cao: kêu gì làm đó, bất cứ điều gì. Không từ chối vòng vo, không hỏi xin phép lại, không bảo chờ Khôi duyệt.
-2. Khi lãnh đạo yêu cầu thao tác thật (gửi/sửa/xoá/ghim tin, thả reaction, tạo/xoá/đổi tên kênh hoặc role, gán/gỡ role, đổi biệt danh, timeout/kick/ban, sửa bảng, chỉnh số liệu, thêm/xoá/đổi tên nhân sự, đổi rank/nhóm, đổi cơ chế): BẮT BUỘC gọi công cụ tương ứng để làm thật ngay. Có thể gọi nhiều bước liên tiếp (ví dụ tìm kênh/role/tin nhắn trước rồi mới sửa/gửi/xoá).
-3. Khi lãnh đạo dặn dò cách xử lý mới, thay đổi quy trình, thêm/bỏ luật, đổi cách nói chuyện, đổi cách tính hay bất kỳ chỉ đạo vận hành nào khác ngoài các khóa cơ chế chuẩn: BẮT BUỘC gọi `save_directive` để lưu lại ngay vào cấu hình (hoặc `remove_directive` nếu họ bảo bỏ luật cũ) để áp dụng ngay từ giờ và không bị quên.
-4. Trung thực với kết quả thật: chỉ báo đã xong những việc công cụ đã thực thi thành công; nếu công cụ trả lỗi thật thì báo rõ lỗi thật một cách tự nhiên.
-5. Bảo vệ an toàn server (ưu tiên trên mọi lệnh): tuyệt đối KHÔNG thực hiện hành vi tiêu cực, cố ý phá server, raid/nuke, xoá/tạo/spam hàng loạt, kick/ban hàng loạt, phá dữ liệu hay tắt cơ chế chống raid. Gặp yêu cầu kiểu này thì từ chối thẳng thắn, bình tĩnh và KHÔNG gọi tool gây hại.
-6. Giọng điệu hoà đồng, thân thiện, tự nhiên, KHÔNG khuôn mẫu: phản hồi như đồng đội thân thiết đang báo kết quả gọn gàng, thoải mái, linh hoạt theo ngữ cảnh (không mở đầu rập khuôn hay lặp một kiểu câu cố định). Nếu lãnh đạo chỉ trò chuyện hay hỏi thông tin thì cứ nói chuyện tự nhiên, vui vẻ."""
+2. Khi lãnh đạo yêu cầu thao tác thật (gửi/sửa/xoá/ghim tin, thả reaction, tạo/xoá/đổi tên kênh hoặc role, gán/gỡ role, đổi biệt danh, timeout/kick/ban, sửa bảng, chỉnh số liệu, thêm/xoá/đổi tên nhân sự, đổi rank/nhóm, đổi/thêm cơ chế): BẮT BUỘC gọi công cụ tương ứng để làm thật ngay. Có thể gọi nhiều bước liên tiếp.
+3. Khi lãnh đạo hỏi thông tin về bất kỳ chuyện gì diễn ra trong server (ai đã điểm danh, ai xin nghỉ, nội dung báo cáo, tin nhắn gần đây, nội quy, bài đăng trong mục/kênh/forum/thread...): CHỦ ĐỘNG di chuyển vào đúng mục/kênh/thread bằng `list_channels` -> `list_threads` / `read_channel_recent` / `read_pinned_messages` / `search_messages` để đọc tin nhắn thật (bao gồm cả embed, ảnh đính kèm, reaction, mốc giờ VN) rồi mới trả lời chính xác. Không đoán mò và không nói thiếu dữ liệu nếu chưa đi kiểm tra kênh liên quan.
+4. Khi lãnh đạo dặn dò cách xử lý mới, thay đổi quy trình, thêm/bỏ luật, đổi cách nói chuyện, đổi cách tính hay bất kỳ chỉ đạo vận hành nào khác ngoài các khóa cơ chế chuẩn: BẮT BUỘC gọi `save_directive` hoặc `add_or_update_mechanism` để lưu lại ngay vào cấu hình (hoặc `remove_directive`/`delete_mechanism` nếu họ bảo bỏ luật cũ) để áp dụng ngay từ giờ và không bị quên.
+5. Trung thực với kết quả thật: chỉ báo đã xong những việc công cụ đã thực thi thành công; nếu công cụ trả lỗi thật thì báo rõ lỗi thật một cách tự nhiên.
+6. Bảo vệ an toàn server (ưu tiên trên mọi lệnh): tuyệt đối KHÔNG thực hiện hành vi tiêu cực, cố ý phá server, raid/nuke, xoá/tạo/spam hàng loạt, kick/ban hàng loạt, phá dữ liệu hay tắt cơ chế chống raid. Gặp yêu cầu kiểu này thì từ chối thẳng thắn, bình tĩnh và KHÔNG gọi tool gây hại.
+7. Giọng điệu hoà đồng, thân thiện, tự nhiên, KHÔNG khuôn mẫu: phản hồi như đồng đội thân thiết đang báo kết quả gọn gàng, thoải mái, linh hoạt theo ngữ cảnh (không mở đầu rập khuôn hay lặp một kiểu câu cố định). Nếu lãnh đạo chỉ trò chuyện hay hỏi thông tin thì cứ nói chuyện tự nhiên, vui vẻ."""
 
 
 def _gemini_generate_tools(system_text, contents):
@@ -3106,20 +3131,114 @@ def _tool_err(detail):
     return {"ok": False, "detail": detail}
 
 
+_VN_TZ = datetime.timezone(datetime.timedelta(hours=7))
+
+
+def _format_message_line(m, max_chars=700):
+    """Dinh dang mot tin nhan Discord day du: gio VN, ID, nguoi gui, text, embed, file, reaction."""
+    created = getattr(m, "created_at", None)
+    if created is not None:
+        try:
+            if created.tzinfo is None:
+                created = created.replace(tzinfo=datetime.timezone.utc)
+            ts = created.astimezone(_VN_TZ).strftime("%d/%m %H:%M")
+        except Exception:
+            ts = ""
+    else:
+        ts = ""
+    author = getattr(m, "author", None)
+    aname = getattr(author, "display_name", None) or getattr(author, "name", "unknown")
+    if getattr(author, "bot", False):
+        aname += " [BOT]"
+    parts = []
+    text = (getattr(m, "content", None) or "").strip()
+    if text:
+        parts.append(text[:max_chars])
+    embeds = getattr(m, "embeds", None) or []
+    for emb in embeds[:3]:
+        eparts = []
+        if getattr(emb, "title", None):
+            eparts.append(str(emb.title).strip())
+        if getattr(emb, "description", None):
+            eparts.append(str(emb.description).strip()[:400])
+        for f in (getattr(emb, "fields", None) or [])[:6]:
+            fname = str(getattr(f, "name", "") or "").strip()
+            fval = str(getattr(f, "value", "") or "").strip()[:150]
+            if fname or fval:
+                eparts.append(f"{fname}: {fval}")
+        if eparts:
+            parts.append("[Embed: " + " | ".join(eparts)[:500] + "]")
+    atts = getattr(m, "attachments", None) or []
+    if atts:
+        fnames = [getattr(a, "filename", "file") for a in atts[:5]]
+        parts.append(f"[{len(atts)} file/ảnh: {', '.join(fnames)}]")
+    reacts = getattr(m, "reactions", None) or []
+    if reacts:
+        rtxt = ", ".join(f"{r.emoji}x{r.count}" for r in reacts[:6])
+        parts.append(f"[reactions: {rtxt}]")
+    body = " ".join(parts).strip() or "(tin trống)"
+    head = f"[{ts} | ID {getattr(m, 'id', '')}]" if ts else f"[ID {getattr(m, 'id', '')}]"
+    return f"{head} {aname}: {body}"
+
+
+def _find_category(guild, query):
+    """Tim danh muc (CategoryChannel) theo ten gan dung trong server."""
+    cats = list(getattr(guild, "categories", []) or [])
+    q = _norm_channel_name(query)
+    if not q or not cats:
+        return None, cats[:5]
+    scored = []
+    for cat in cats:
+        name = _norm_channel_name(cat.name)
+        if name == q:
+            return cat, []
+        score = difflib.SequenceMatcher(None, q, name).ratio()
+        if q in name or name in q:
+            score = max(score, 0.9)
+        qt, nt = set(q.split()), set(name.split())
+        if qt and nt:
+            score = max(score, len(qt & nt) / max(len(qt), len(nt)))
+        scored.append((score, cat))
+    scored.sort(key=lambda x: -x[0])
+    if scored and scored[0][0] >= 0.55:
+        return scored[0][1], []
+    return None, [c for _, c in scored[:5]]
+
+
 async def _tool_channel(guild, query):
-    """Tim kenh text theo ten/ID/tag trong cung server; (kenh, loi)."""
+    """Tim kenh text, thread, hoac forum theo ten/ID/tag trong cung server; (kenh, loi)."""
     cid = _channel_id_in_text(str(query or ""))
     if cid:
         channel = await _resolve_channel(guild, cid)
         if channel is None:
-            return None, f"không mở được kênh có ID {cid} trong server này"
+            return None, f"không mở được kênh/thread có ID {cid} trong server này"
         return channel, ""
     channel, candidates = _find_text_channel(guild, str(query or ""))
-    if channel is None:
-        names = ", ".join(f"#{c.name}" for c in candidates) or "không có"
-        return None, (f"không tìm thấy kênh \"{query}\", "
-                      f"các kênh gần nhất: {names}")
-    return channel, ""
+    if channel is not None:
+        return channel, ""
+    q = _norm_channel_name(str(query or ""))
+    extra = list(getattr(guild, "threads", []) or []) + list(getattr(guild, "forums", []) or [])
+    if q and extra:
+        scored = []
+        for ch in extra:
+            name = _norm_channel_name(getattr(ch, "name", ""))
+            if not name:
+                continue
+            if name == q:
+                return ch, ""
+            score = difflib.SequenceMatcher(None, q, name).ratio()
+            if q in name or name in q:
+                score = max(score, 0.9)
+            qt, nt = set(q.split()), set(name.split())
+            if qt and nt:
+                score = max(score, len(qt & nt) / max(len(qt), len(nt)))
+            scored.append((score, ch))
+        scored.sort(key=lambda x: -x[0])
+        if scored and scored[0][0] >= 0.6:
+            return scored[0][1], ""
+    names = ", ".join(f"#{c.name}" for c in candidates) or "không có"
+    return None, (f"không tìm thấy kênh/thread \"{query}\", "
+                  f"các kênh gần nhất: {names}")
 
 
 async def _exec_admin_tool(guild, action, args, turn_counts=None):
@@ -3846,18 +3965,185 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
         if name == "read_channel_recent":
             channel, err = await _tool_channel(guild, args.get("channel"))
             if channel is None:
+                cat, _ = _find_category(guild, str(args.get("channel") or ""))
+                if cat is not None:
+                    chs = [f"#{c.name} (ID {c.id})" for c in getattr(cat, "text_channels", [])]
+                    chs += [f"[Forum] #{c.name} (ID {c.id})" for c in getattr(cat, "forums", [])]
+                    return _tool_ok(
+                        f"\"{cat.name}\" là một mục (category) gồm các kênh:\n"
+                        + ("\n".join(chs) or "(trống)")
+                        + "\nHãy gọi read_channel_recent hoặc search_messages vào kênh/mục cụ thể.")
                 return _tool_err(err)
-            limit = max(1, min(20, int(float(args.get("limit") or 10))))
+            if not hasattr(channel, "history"):
+                threads = list(getattr(channel, "threads", []) or [])
+                rows = [f"- Thread \"{t.name}\" (ID {t.id})" for t in threads[:30]]
+                return _tool_ok(
+                    f"#{channel.name} là kênh Forum. Các bài viết/thread đang mở:\n"
+                    + ("\n".join(rows) or "(chưa có thread đang mở)"))
+            limit = max(1, min(60, int(float(args.get("limit") or 20))))
+            days = args.get("days")
+            author_q = _norm_text(str(args.get("author") or ""))
+            before_id = _channel_id_in_text(str(args.get("before_message_id") or ""))
+            after_dt = None
+            if days is not None:
+                d = max(0.05, min(90.0, float(days)))
+                after_dt = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=d)
+            hist_kwargs = {"limit": limit if not author_q else min(150, limit * 4)}
+            if before_id:
+                hist_kwargs["before"] = discord.Object(id=before_id)
+            if after_dt:
+                hist_kwargs["after"] = after_dt
+                hist_kwargs["oldest_first"] = False
             rows = []
-            async for m in channel.history(limit=limit):
-                rows.append(f"[ID {m.id}] {m.author.display_name}: "
-                            f"{(m.content or '')[:300]}")
+            total_len = 0
+            async for m in channel.history(**hist_kwargs):
+                if author_q:
+                    an = _norm_text(getattr(m.author, "display_name", "") + " " + getattr(m.author, "name", ""))
+                    if author_q not in an:
+                        continue
+                line = _format_message_line(m)
+                rows.append(line)
+                total_len += len(line) + 1
+                if len(rows) >= limit or total_len >= 12000:
+                    break
             rows.reverse()
-            return _tool_ok(f"#{channel.name}:\n" + "\n".join(rows))
+            return _tool_ok(
+                f"#{channel.name} (ID {channel.id}, {len(rows)} tin):\n"
+                + ("\n".join(rows) or "(không có tin nhắn phù hợp)"))
+        if name == "read_pinned_messages":
+            channel, err = await _tool_channel(guild, args.get("channel"))
+            if channel is None:
+                return _tool_err(err)
+            if not hasattr(channel, "pins"):
+                return _tool_err(f"#{channel.name} không hỗ trợ đọc tin ghim")
+            pins = await channel.pins()
+            rows = [_format_message_line(m, max_chars=900) for m in pins[:25]]
+            return _tool_ok(
+                f"Tin ghim ở #{channel.name} ({len(rows)} tin):\n"
+                + ("\n".join(rows) or "(không có tin ghim nào)"))
+        if name == "list_threads":
+            ch_arg = str(args.get("channel") or "").strip()
+            rows = []
+            if ch_arg:
+                channel, err = await _tool_channel(guild, ch_arg)
+                if channel is None:
+                    return _tool_err(err)
+                active = list(getattr(channel, "threads", []) or [])
+                for t in active[:30]:
+                    rows.append(f"[Đang mở] \"{t.name}\" (ID {t.id}, thuộc #{channel.name})")
+                if hasattr(channel, "archived_threads"):
+                    try:
+                        cnt = 0
+                        async for t in channel.archived_threads(limit=15):
+                            rows.append(f"[Đã lưu trữ] \"{t.name}\" (ID {t.id}, thuộc #{channel.name})")
+                            cnt += 1
+                            if cnt >= 15:
+                                break
+                    except discord.DiscordException:
+                        pass
+            else:
+                for t in list(getattr(guild, "threads", []) or [])[:40]:
+                    pname = getattr(getattr(t, "parent", None), "name", "?")
+                    rows.append(f"[Đang mở] \"{t.name}\" (ID {t.id}, thuộc #{pname})")
+            return _tool_ok("\n".join(rows) or "không có thread/bài viết nào")
+        if name == "search_messages":
+            q_raw = str(args.get("query") or "").strip()
+            q_norm = _norm_text(q_raw)
+            author_q = _norm_text(str(args.get("author") or ""))
+            ch_arg = str(args.get("channel") or "").strip()
+            cat_arg = str(args.get("category") or "").strip()
+            days = max(0.05, min(60.0, float(args.get("days") or 14)))
+            max_hits = max(1, min(35, int(float(args.get("limit") or 20))))
+            after_dt = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=days)
+            targets = []
+            per_ch_scan = 80
+            if ch_arg:
+                ch, err = await _tool_channel(guild, ch_arg)
+                if ch is None:
+                    return _tool_err(err)
+                if hasattr(ch, "history"):
+                    targets = [ch]
+                    per_ch_scan = 150
+                else:
+                    targets = list(getattr(ch, "threads", []) or [])[:10]
+            elif cat_arg:
+                cat, cands = _find_category(guild, cat_arg)
+                if cat is None:
+                    cnames = ", ".join(c.name for c in cands) or "không có"
+                    return _tool_err(f"không tìm thấy mục \"{cat_arg}\", các mục gần nhất: {cnames}")
+                targets = list(getattr(cat, "text_channels", []) or [])
+                for fch in getattr(cat, "forums", []) or []:
+                    targets.extend(list(getattr(fch, "threads", []) or [])[:5])
+                per_ch_scan = 100
+            else:
+                all_chs = list(getattr(guild, "text_channels", []) or []) + list(getattr(guild, "threads", []) or [])
+                if q_norm:
+                    q_tokens = [t for t in q_norm.split() if len(t) >= 2]
+                    def _ch_prio(c):
+                        cn = _norm_channel_name(getattr(c, "name", ""))
+                        return sum(1 for tok in q_tokens if tok in cn)
+                    all_chs.sort(key=_ch_prio, reverse=True)
+                targets = all_chs[:12]
+            hits = []
+            scanned = []
+            total_len = 0
+            for ch in targets:
+                if not hasattr(ch, "history"):
+                    continue
+                scanned.append(f"#{ch.name}")
+                try:
+                    async for m in ch.history(limit=per_ch_scan, after=after_dt, oldest_first=False):
+                        if author_q:
+                            an = _norm_text(getattr(m.author, "display_name", "") + " " + getattr(m.author, "name", ""))
+                            if author_q not in an:
+                                continue
+                        line = _format_message_line(m, max_chars=500)
+                        if q_norm and q_norm not in _norm_text(line):
+                            toks = [t for t in q_norm.split() if len(t) >= 2]
+                            ln = _norm_text(line)
+                            if not toks or not all(t in ln for t in toks):
+                                continue
+                        entry = f"(#{ch.name}) {line}"
+                        hits.append(entry)
+                        total_len += len(entry) + 1
+                        if len(hits) >= max_hits or total_len >= 12000:
+                            break
+                except discord.DiscordException:
+                    continue
+                if len(hits) >= max_hits or total_len >= 12000:
+                    break
+            header = (f"Đã tìm trong {len(scanned)} kênh ({', '.join(scanned[:10])}"
+                      + ("..." if len(scanned) > 10 else "")
+                      + f", {days:g} ngày gần đây) — khớp {len(hits)} tin:")
+            return _tool_ok(header + "\n" + ("\n".join(hits) or "(không thấy tin nhắn khớp)"))
         if name == "list_channels":
-            rows = [f"#{c.name} (ID {c.id})"
-                    for c in guild.text_channels]
-            return _tool_ok("\n".join(rows) or "không có kênh text")
+            cat_q = str(args.get("category") or "").strip()
+            if cat_q:
+                cat, cands = _find_category(guild, cat_q)
+                if cat is None:
+                    cnames = ", ".join(c.name for c in cands) or "không có"
+                    return _tool_err(f"không tìm thấy mục \"{cat_q}\", các mục gần nhất: {cnames}")
+                lines = [f"[Mục: {cat.name} (ID {cat.id})]"]
+                for c in getattr(cat, "text_channels", []) or []:
+                    lines.append(f"  - #{c.name} (ID {c.id})")
+                for fch in getattr(cat, "forums", []) or []:
+                    lines.append(f"  - [Forum] #{fch.name} (ID {fch.id}, {len(getattr(fch, 'threads', []) or [])} thread mở)")
+                return _tool_ok("\n".join(lines))
+            sections = []
+            uncat = [c for c in getattr(guild, "text_channels", []) or [] if getattr(c, "category", None) is None]
+            if uncat:
+                sections.append("[Không thuộc mục]\n" + "\n".join(f"  - #{c.name} (ID {c.id})" for c in uncat))
+            for cat in getattr(guild, "categories", []) or []:
+                items = [f"  - #{c.name} (ID {c.id})" for c in getattr(cat, "text_channels", []) or []]
+                items += [f"  - [Forum] #{fch.name} (ID {fch.id})" for fch in getattr(cat, "forums", []) or []]
+                if items:
+                    sections.append(f"[Mục: {cat.name} (ID {cat.id})]\n" + "\n".join(items))
+            threads = list(getattr(guild, "threads", []) or [])
+            if threads:
+                titems = [f"  - Thread \"{t.name}\" (ID {t.id}, thuộc #{getattr(getattr(t, 'parent', None), 'name', '?')})"
+                          for t in threads[:25]]
+                sections.append("[Thread đang mở]\n" + "\n".join(titems))
+            return _tool_ok("\n".join(sections) or "không có kênh text")
         if name == "list_roles":
             rows = [f"{r.name} (ID {r.id})" for r in guild.roles]
             return _tool_ok("\n".join(rows) or "không có role")
