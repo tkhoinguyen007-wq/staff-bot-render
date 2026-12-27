@@ -1,1 +1,31 @@
-{"staff_signature":"BOT","staff_thresholds":{"advisors":10,"helper":9,"helper_is":7,"support":8},"summary_time":"00:00","taxi_min_minutes":35,"taxi_signature":"BOT TAXI"}
+{
+  "staff_thresholds": {
+    "helper_is": 7,
+    "helper": 9,
+    "support": 8,
+    "advisors": 10
+  },
+  "taxi_min_minutes": 35,
+  "taxi_signature": "BOT TAXI",
+  "staff_signature": "BOT",
+  "summary_time": "00:00",
+  "staff_rules": [],
+  "taxi_rules": [],
+  "staff_mechanisms": [
+    {
+      "id": "bao-thuc-10h-sang",
+      "name": "Bao thuc 10H sang",
+      "type": "scheduled_post",
+      "enabled": true,
+      "params": {
+        "time": "10:00",
+        "channel": "1188467390300815420",
+        "message": "<@1572692030079893544> Dậy đi sếp ơi! 10h sáng rồi, dậy làm việc thôi! 🔔",
+        "channel_name": "│《💬》ᴄʜᴀᴛ-ᴀᴅᴠɪꜱᴏʀ"
+      },
+      "updated_at": "2026-12-28 03:21"
+    }
+  ],
+  "taxi_mechanisms": [],
+  "custom_params": {}
+}
