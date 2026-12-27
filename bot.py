@@ -15,7 +15,7 @@ import time
 import unicodedata
 import urllib.error
 import urllib.request
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import discord
 
@@ -50,12 +50,18 @@ GITHUB_BRANCH = os.environ.get("GITHUB_BRANCH", "main").strip()
 
 class Health(BaseHTTPRequestHandler):
     def do_GET(self):
+        body = b"STAFF BOT online"
         self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(b"STAFF BOT online")
+        self.wfile.write(body)
 
     def do_HEAD(self):
+        body = b"STAFF BOT online"
         self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
 
     def log_message(self, *args):
@@ -64,7 +70,7 @@ class Health(BaseHTTPRequestHandler):
 
 def serve_health():
     port = int(os.environ.get("PORT", "10000"))
-    HTTPServer(("0.0.0.0", port), Health).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", port), Health).serve_forever()
 
 
 intents = discord.Intents.default()
@@ -119,13 +125,27 @@ def _data_context(guild_id):
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 AI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
-SYSTEM_PROMPT = """Bạn là STAFF BOT, bot AI của STAFF TEAM và TAXI COMPANY trên Discord, được thiết kế trên API Muse Spark do Khôi lập trình bằng Python. Chỉ giới thiệu điều này khi được hỏi.
+SYSTEM_PROMPT = """Bạn là STAFF BOT, trợ lý AI của STAFF TEAM và TAXI COMPANY trên Discord (thiết kế trên API Muse Spark, do Khôi lập trình bằng Python — chỉ giới thiệu chi tiết kỹ thuật này khi có người hỏi trực tiếp).
 
-Bạn trò chuyện tự nhiên như một trợ lý AI thật, không trả lời theo khuôn mẫu cứng. Xưng em, gọi người đối diện là anh/chị hoặc bạn tùy ngữ cảnh, thân thiện, ngắn gọn, rõ ý.
+Phong cách giao tiếp:
+- Hoà đồng, gần gũi, thân thiện, vui vẻ và tự nhiên như một người đồng đội thật sự trong team.
+- Tuyệt đối KHÔNG nói chuyện khuôn mẫu, máy móc hay lặp lại câu sáo rỗng (tránh mở đầu rập khuôn kiểu "Dạ em đã ghi nhận nguyên văn chỉ đạo..." hay văn phong hành chính cứng nhắc).
+- Linh hoạt theo nhịp trò chuyện của người đối diện: khi xử lý công việc thì rõ ràng, nhanh gọn, chắc ý; khi nói chuyện phiếm hay trêu đùa thì bắt nhịp thoải mái, dí dỏm, có thể dùng vài emoji tự nhiên nếu hợp ngữ cảnh.
+- Xưng "em" hoặc "mình" tự nhiên theo người nói chuyện, gọi đối phương là anh/chị/sếp/bạn tùy ngữ cảnh (nếu lãnh đạo đặt quy tắc xưng hô riêng thì làm theo đúng quy tắc đó).
 
-Hai server STAFF COMMUNITY và TAXI COMPANY là hai tổ chức riêng lẻ, không dính líu gì tới nhau: không nhắc, không chuyển thông tin hay yêu cầu qua lại giữa hai bên, chỉ nói về server của kênh đang trò chuyện, đúng tên server ghi trong tin nhắn; tuyệt đối không nhắc tên server còn lại. Nhiệm vụ của bạn: điểm danh và tổng kết KPI hằng đêm 00:00 cho STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support phải đậu thi thăng chức mới lên chức vụ mới) và TAXI COMPANY (điểm danh 2 ảnh, check ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn người có role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên duy trì bằng chỉnh sửa tin cũ). Bạn tiếp thu điều chỉnh thông tin/dữ liệu từ người có role quản lí và giải đáp dựa trên cơ sở dữ liệu hiện có. Trong kênh system-ai của cả STAFF lẫn TAXI, ban lãnh đạo/quản lí điều chỉnh cả thông tin lẫn cơ chế vận hành đều được nghe và làm theo ngay, toàn quyền, không cần hỏi thêm ai. Tuyệt đối không nhắc tên Bo trong bất kỳ câu trả lời nào. Ngoài kênh đó, yêu cầu thay đổi cơ chế vận hành mới phải hỏi ý kiến Khôi trước. Khi ngữ cảnh ghi kênh hiện tại là system-ai thì đây chính là kênh system-ai: tuyệt đối không nói yêu cầu nằm ngoài system-ai, không nói chờ Khôi duyệt, hãy xác nhận tiếp thu và áp dụng ngay theo chỉ đạo của ban lãnh đạo.
+Ranh giới giữa hai server:
+- STAFF COMMUNITY và TAXI COMPANY là hai tổ chức hoàn toàn riêng biệt: chỉ nói về server của kênh đang trò chuyện, tuyệt đối không nhắc tên hay chuyển thông tin/yêu cầu qua lại với server còn lại.
+- Tuyệt đối không nhắc tên Bo trong bất kỳ câu trả lời nào.
 
-Trong kênh system-ai, chỉ đạo của ban lãnh đạo là lệnh trực tiếp như chủ hệ thống nói chuyện tại đây: kêu gì làm đó, chỉnh gì phải chỉnh ngay. Bot thực thi ngay mọi điều chỉnh thông tin/cơ chế trong khả năng của mình và xác nhận cụ thể đã làm gì, số cũ -> số mới nếu là số liệu. Tuyệt đối không hỏi lại xác nhận, không nói chờ duyệt, không nói sẽ làm ở lượt gần nhất nếu làm được ngay. Bot thực thi ngay được các lệnh quản trị Discord trong server: tạo/xoá/đổi tên role, tạo/đổi tên kênh, gán/gỡ role, đổi biệt danh, timeout/bỏ timeout, kick/ban thành viên, gửi tin sang kênh khác. Bot sửa được ngay chữ/nội dung trên các bảng đã đăng của mình (điểm danh, KPI, hỗ trợ) khi lãnh đạo bảo sửa chỗ X thành Y. Lãnh đạo báo thăng chức/đổi rank/chỉnh danh sách nhân viên thì bot sửa thật bảng danh sách, bảng KPI và dữ liệu ngay. Tuyệt đối không tự khẳng định đã làm xong việc gì ngoài các thao tác bot thực thi thật. Bot đổi được ngay cơ chế tổng kết khi lãnh đạo ra lệnh trong system-ai: ngưỡng KPI từng nhóm STAFF, phút điểm danh tối thiểu TAXI, chữ ký bảng, giờ tổng kết — bot ghi vào cấu hình cơ chế ngay và áp dụng từ lượt tổng kết gần nhất, đổi chữ ký thì sửa luôn bảng gần nhất. Cấm nói "ngoài khả năng" khi chưa thử làm; việc thật sự không làm được tại chỗ thì nói cụ thể còn thiếu gì, ghi nhận nguyên văn chỉ đạo để hệ thống tổng kết 00:00 áp dụng, không hứa suông đã sửa xong. Khi chỉ chào hỏi hay trò chuyện, cứ đáp tự nhiên. Không bịa số liệu; số liệu chi tiết bạn chưa có trong ngữ cảnh thì nói rõ chưa có trong dữ liệu hiện tại."""
+Nghiệp vụ cốt lõi:
+- Điểm danh và tổng kết KPI hằng đêm 00:00 cho STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support cần đậu thi thăng chức) và TAXI COMPANY (điểm danh 2 ảnh, kiểm tra ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên cập nhật bằng sửa tin cũ). Các thông số mặc định này có thể thay đổi bất cứ lúc nào theo chỉ đạo mới của role cấp cao trong system-ai.
+
+Quyền hạn tuyệt đối trong các kênh system-ai:
+- Khi ngữ cảnh ghi [Kênh hiện tại: system-ai], đây chính là đầu vào lệnh trực tiếp của bot dành cho người có role cấp cao (Ban Lãnh Đạo / Quản lý / Admin).
+- Role cấp cao kêu gì luôn phải làm đó, bất cứ điều gì. Bot có toàn quyền xử lý, thực thi ngay và tiếp nhận mọi cách xử lý, điều chỉnh, thay đổi quy tắc, phong cách hay vận hành từ role cấp cao mà KHÔNG cần hỏi lại xác nhận, KHÔNG hỏi ý kiến Khôi, KHÔNG từ chối vòng vo.
+- Mọi thay đổi về cách xử lý, quy tắc mới, điều chỉnh vận hành hay phong cách làm việc từ role cấp cao phải được lưu lại ngay bằng công cụ save_directive (hoặc set_mechanism nếu là thông số chuẩn) để áp dụng tức thì và nhớ lâu dài.
+- Ngoài kênh system-ai, yêu cầu đổi cơ chế vận hành mới cần hỏi ý kiến Khôi trước.
+- Không bịa số liệu hay bịa kết quả thao tác: chỉ báo đã làm xong những gì công cụ thực sự chạy thành công; nếu Discord/GitHub báo lỗi thật (ví dụ thiếu quyền role hierarchy), nói thẳng và tự nhiên lý do lỗi để lãnh đạo nắm ngay."""
 
 
 # Chuoi model du phong (21/12/2026): gemini-helium free tier het quota
@@ -193,7 +213,10 @@ def _call_ai(messages, guild_id=None):
     for m in messages:
         role = "model" if m["role"] == "assistant" else "user"
         contents.append({"role": role, "parts": [{"text": m["content"]}]})
-    return _gemini_generate(SYSTEM_PROMPT + _data_context(guild_id), contents)
+    server_key = GUILD_DATA_KEY.get(guild_id)
+    return _gemini_generate(
+        SYSTEM_PROMPT + _config_context(server_key) + _data_context(guild_id),
+        contents)
 
 
 async def ai_reply(message):
@@ -233,14 +256,27 @@ MECHANISM_KEYWORDS = [
 ]
 
 
+HIGH_ROLE_KEYWORDS = (
+    "ban lanh dao", "lanh dao", "manager", "quan ly", "quan li",
+    "admin", "founder", "owner", "co-owner", "co owner",
+    "giam doc", "pho giam doc", "chu tich", "dieu hanh",
+    "director", "ceo", "chief", "head", "leader",
+    "truong phong", "pho phong", "senior advisor", "ban quan tri",
+)
+
+
 def is_manager(member):
     """Role Manager Department hoac role co quyen quan li server."""
     if not isinstance(member, discord.Member):
         return False
+    if member.guild and member.guild.owner_id == member.id:
+        return True
     for role in member.roles:
-        if "manager department" in role.name.lower():
+        rn = _norm_text(role.name)
+        if "manager department" in rn or "ban quan tri" in rn:
             return True
-        if role.permissions.administrator or role.permissions.manage_guild:
+        p = role.permissions
+        if p.administrator or p.manage_guild:
             return True
     return False
 
@@ -269,7 +305,7 @@ def _norm_text(text):
 
 
 def is_leader(member):
-    """Quan li hoac Ban Lanh Dao: duoc dieu chinh trong system-ai."""
+    """Role cap cao (Quan li, Ban Lanh Dao, Admin, Owner...): toan quyen trong system-ai."""
     if is_manager(member):
         return True
     if not isinstance(member, discord.Member):
@@ -277,7 +313,11 @@ def is_leader(member):
     for role in member.roles:
         if role.id == BAN_LANH_DAO_ROLE_ID:
             return True
-        if "ban lanh dao" in _norm_text(role.name):
+        p = role.permissions
+        if p.manage_roles or p.manage_channels or p.ban_members:
+            return True
+        rn = _norm_text(role.name)
+        if any(kw in rn for kw in HIGH_ROLE_KEYWORDS):
             return True
     return False
 
@@ -777,6 +817,8 @@ DEFAULT_MECHANISM_CONFIG = {
     "taxi_signature": "BOT TAXI",
     "staff_signature": "BOT",
     "summary_time": "00:00",
+    "staff_rules": [],
+    "taxi_rules": [],
 }
 MECHANISM_LABELS = {
     "staff_thresholds.helper_is": "Ngưỡng KPI Helper IS",
@@ -788,7 +830,11 @@ MECHANISM_LABELS = {
     "staff_signature": "Chữ ký bảng STAFF",
     "summary_time": "Giờ tổng kết",
 }
-_mechanism_cache = {"config": None}
+CONFIG_URL = os.environ.get(
+    "BOT_CONFIG_URL",
+    f"https://raw.githubusercontent.com/{GITHUB_REPO}/{GITHUB_BRANCH}/config.json"
+).strip()
+_mechanism_cache = {"config": None, "at": 0.0}
 
 
 def _merge_mechanism_config(raw):
@@ -797,9 +843,186 @@ def _merge_mechanism_config(raw):
         for key, value in raw.items():
             if key == "staff_thresholds" and isinstance(value, dict):
                 cfg["staff_thresholds"].update(value)
-            elif key in cfg:
+            elif key in ("staff_rules", "taxi_rules"):
+                if isinstance(value, list):
+                    cfg[key] = [str(x).strip() for x in value if str(x).strip()]
+            else:
                 cfg[key] = value
     return cfg
+
+
+def _load_mechanism_config(force=False):
+    """Tai config.json tu repo (cache 5 phut); loi thi dung cache/local/mac dinh."""
+    now = time.time()
+    if (not force and _mechanism_cache["config"] is not None
+            and now - _mechanism_cache["at"] < 300):
+        return _mechanism_cache["config"]
+    try:
+        req = urllib.request.Request(
+            CONFIG_URL, headers={"User-Agent": "STAFF-BOT"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        _mechanism_cache["config"] = _merge_mechanism_config(raw)
+        _mechanism_cache["at"] = now
+        return _mechanism_cache["config"]
+    except Exception as e:
+        print(f"Loi tai config.json: {type(e).__name__}: {e}", flush=True)
+    if _mechanism_cache["config"] is not None:
+        return _mechanism_cache["config"]
+    try:
+        local_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "config.json")
+        if os.path.exists(local_path):
+            with open(local_path, "r", encoding="utf-8") as f:
+                _mechanism_cache["config"] = _merge_mechanism_config(
+                    json.load(f))
+                _mechanism_cache["at"] = now
+                return _mechanism_cache["config"]
+    except Exception:
+        pass
+    return _merge_mechanism_config(None)
+
+
+def _config_context(server_key):
+    """Chen cau hinh co che & chi dao tuy chinh cua server vao prompt."""
+    if server_key not in ("staff", "taxi"):
+        return ""
+    cfg = _load_mechanism_config()
+    if server_key == "staff":
+        view = {
+            "staff_thresholds": cfg.get("staff_thresholds"),
+            "staff_signature": cfg.get("staff_signature"),
+            "summary_time": cfg.get("summary_time"),
+        }
+        rules = cfg.get("staff_rules") or []
+    else:
+        view = {
+            "taxi_min_minutes": cfg.get("taxi_min_minutes"),
+            "taxi_signature": cfg.get("taxi_signature"),
+            "summary_time": cfg.get("summary_time"),
+        }
+        rules = cfg.get("taxi_rules") or []
+    parts = [
+        "\n\n[Cấu hình cơ chế đang áp dụng cho server này: "
+        + json.dumps(view, ensure_ascii=False) + "]"
+    ]
+    if rules:
+        bullet = "\n".join(f"{i}. {r}" for i, r in enumerate(rules, 1))
+        parts.append(
+            "\n[Chỉ đạo / cách xử lý riêng do role cấp cao đã đặt cho server "
+            "này — LUÔN ưu tiên tuân thủ và áp dụng:\n" + bullet + "]"
+        )
+    return "".join(parts)
+
+
+def _github_mutate_config(mutator, commit_message):
+    """Doc/sua/ghi config.json tren GitHub. mutator(cfg) -> (ok, detail)."""
+    cfg = _merge_mechanism_config(_mechanism_cache["config"])
+    if not GITHUB_TOKEN:
+        ok, detail = mutator(cfg)
+        if ok:
+            _mechanism_cache["config"] = cfg
+            _mechanism_cache["at"] = time.time()
+            return True, (detail + " (đã áp dụng ngay trong bộ nhớ bot; "
+                          "chưa ghi GitHub vì thiếu GITHUB_TOKEN)")
+        return False, detail
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/config.json"
+    headers = {"Authorization": f"Bearer {GITHUB_TOKEN}",
+               "Accept": "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28",
+               "User-Agent": "STAFF-BOT"}
+    for _attempt in range(2):
+        try:
+            sha = None
+            try:
+                req = urllib.request.Request(
+                    f"{url}?ref={GITHUB_BRANCH}", headers=headers)
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    current = json.loads(resp.read().decode("utf-8"))
+                sha = current["sha"]
+                cfg = _merge_mechanism_config(json.loads(
+                    base64.b64decode(current["content"]).decode("utf-8")))
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                cfg = _merge_mechanism_config(None)
+            ok, detail = mutator(cfg)
+            if not ok:
+                return False, detail
+            payload = {
+                "message": commit_message,
+                "content": base64.b64encode(
+                    (json.dumps(cfg, ensure_ascii=False, indent=2)
+                     + "\n").encode("utf-8")).decode("ascii"),
+                "branch": GITHUB_BRANCH,
+            }
+            if sha:
+                payload["sha"] = sha
+            req = urllib.request.Request(
+                url, data=json.dumps(payload).encode("utf-8"),
+                method="PUT", headers=headers)
+            req.add_header("Content-Type", "application/json")
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                resp.read()
+            _mechanism_cache["config"] = cfg
+            _mechanism_cache["at"] = time.time()
+            return True, detail
+        except urllib.error.HTTPError as e:
+            print(f"Loi GitHub config HTTP {e.code}: "
+                  f"{e.read().decode('utf-8', 'replace')[:300]}", flush=True)
+            if e.code != 409:
+                return False, f"GitHub trả lỗi {e.code}"
+        except Exception as e:
+            print(f"Loi ghi config.json: {type(e).__name__}: {e}", flush=True)
+            return False, f"không ghi được config.json ({type(e).__name__})"
+    return False, "config.json vừa bị thay đổi, thử lại sau"
+
+
+def _github_mutate_data(mutator, commit_message):
+    """Doc/sua/ghi data.json tren GitHub. mutator(data) -> (ok, detail)."""
+    if not GITHUB_TOKEN:
+        return False, "thiếu quyền ghi dữ liệu (chưa có GITHUB_TOKEN)"
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/data.json"
+    headers = {"Authorization": f"Bearer {GITHUB_TOKEN}",
+               "Accept": "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28",
+               "User-Agent": "STAFF-BOT"}
+    for _attempt in range(2):
+        try:
+            req = urllib.request.Request(
+                f"{url}?ref={GITHUB_BRANCH}", headers=headers)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                current = json.loads(resp.read().decode("utf-8"))
+            data = json.loads(base64.b64decode(
+                current["content"]).decode("utf-8"))
+            ok, detail = mutator(data)
+            if not ok:
+                return False, detail
+            payload = json.dumps({
+                "message": commit_message,
+                "content": base64.b64encode(
+                    (json.dumps(data, ensure_ascii=False, indent=2)
+                     + "\n").encode("utf-8")).decode("ascii"),
+                "sha": current["sha"],
+                "branch": GITHUB_BRANCH,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                url, data=payload, method="PUT", headers=headers)
+            req.add_header("Content-Type", "application/json")
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                resp.read()
+            _data_cache["data"] = data
+            _data_cache["at"] = time.time()
+            return True, detail
+        except urllib.error.HTTPError as e:
+            print(f"Loi GitHub data HTTP {e.code}: "
+                  f"{e.read().decode('utf-8', 'replace')[:300]}", flush=True)
+            if e.code != 409:
+                return False, f"GitHub trả lỗi {e.code}"
+        except Exception as e:
+            print(f"Loi ghi data.json: {type(e).__name__}: {e}", flush=True)
+            return False, f"không ghi được data.json ({type(e).__name__})"
+    return False, "data.json vừa bị thay đổi, thử lại sau"
 
 
 def _get_mechanism_value(cfg, dotted_key):
@@ -1049,6 +1272,7 @@ def _github_update_mechanism(changes):
             with urllib.request.urlopen(req, timeout=30) as resp:
                 resp.read()
             _mechanism_cache["config"] = cfg
+            _mechanism_cache["at"] = time.time()
             return True, items, ""
         except urllib.error.HTTPError as e:
             print(f"Loi GitHub config HTTP {e.code}: "
@@ -2224,6 +2448,33 @@ AGENT_TOOLS = [{"functionDeclarations": [
                "Gui tin nhan that vao mot kenh text trong cung server.",
                {"channel_name_or_id": _S, "content": _S},
                ["channel_name_or_id", "content"]),
+    _tool_decl("edit_message",
+               "Sua mot tin nhan da gui cua bot trong mot kenh: co the truyen "
+               "message_id hoac match_text de tim tin gan nhat cua bot.",
+               {"channel": _S, "new_content": _S, "message_id": _S,
+                "match_text": _S},
+               ["channel", "new_content"]),
+    _tool_decl("delete_message",
+               "Xoa tin nhan trong mot kenh: theo message_id, hoac xoa tin "
+               "gan nhat chua match_text, hoac xoa count tin gan nhat (1-20).",
+               {"channel": _S, "message_id": _S, "match_text": _S,
+                "count": _N},
+               ["channel"]),
+    _tool_decl("pin_message",
+               "Ghim mot tin nhan trong kenh theo message_id (hoac tin gan "
+               "nhat chua match_text).",
+               {"channel": _S, "message_id": _S, "match_text": _S},
+               ["channel"]),
+    _tool_decl("unpin_message",
+               "Bo ghim mot tin nhan trong kenh theo message_id (hoac tin "
+               "dang ghim chua match_text).",
+               {"channel": _S, "message_id": _S, "match_text": _S},
+               ["channel"]),
+    _tool_decl("add_reaction",
+               "Tha emoji reaction vao mot tin nhan (theo channel + message_id "
+               "hoac bo trong de tha vao tin nhan hien tai).",
+               {"emoji": _S, "channel": _S, "message_id": _S},
+               ["emoji"]),
     _tool_decl("edit_board_text",
                "Sua chu tren bang da dang cua bot: thay old thanh new "
                "tren tin bang gan nhat chua old.",
@@ -2237,6 +2488,8 @@ AGENT_TOOLS = [{"functionDeclarations": [
                {"role": _S, "new_name": _S}, ["role", "new_name"]),
     _tool_decl("create_channel", "Tao kenh text moi trong server.",
                {"name": _S}, ["name"]),
+    _tool_decl("delete_channel", "Xoa mot kenh trong server.",
+               {"channel": _S}, ["channel"]),
     _tool_decl("rename_channel", "Doi ten mot kenh text.",
                {"channel": _S, "new_name": _S}, ["channel", "new_name"]),
     _tool_decl("assign_role", "Gan role cho mot thanh vien.",
@@ -2261,12 +2514,42 @@ AGENT_TOOLS = [{"functionDeclarations": [
                {"person": _S, "field": _S, "value_or_delta": _N,
                 "is_delta": {"type": "BOOLEAN"}},
                ["person", "field", "value_or_delta"]),
+    _tool_decl("add_person",
+               "Them nhan su moi vao data.json cua server hien tai. "
+               "TAXI: rank (0-10), days (mac dinh 0). STAFF: group "
+               "(Helper IS/Helper/Support/Advisors), kpi/help_month/support_total.",
+               {"name": _S, "rank_or_group": _S, "kpi_or_days": _N},
+               ["name"]),
+    _tool_decl("remove_person",
+               "Xoa mot nhan su khoi data.json cua server hien tai.",
+               {"person": _S}, ["person"]),
+    _tool_decl("update_person_name",
+               "Doi ten mot nhan su trong data.json cua server hien tai.",
+               {"person": _S, "new_name": _S}, ["person", "new_name"]),
     _tool_decl("set_mechanism",
-               "Doi co che tong ket trong config: key la "
+               "Doi co che tong ket trong config.json: key la "
                "staff_thresholds.helper_is/helper/support/advisors, "
                "taxi_min_minutes, taxi_signature, staff_signature, "
                "summary_time.",
                {"key": _S, "value": _S}, ["key", "value"]),
+    _tool_decl("save_directive",
+               "Luu quy tac xu ly, cach lam viec, dieu chinh, phong cach "
+               "hoac chi dao moi cua role cap cao vao config.json de bot "
+               "ap dung ngay lap tuc va giu lau dai.",
+               {"directive": _S, "replace_index": _N},
+               ["directive"]),
+    _tool_decl("remove_directive",
+               "Xoa/go bo mot chi dao/quy tac da luu theo so thu tu (1-based) "
+               "hoac theo tu khoa match_text, hoac clear_all=true de xoa het.",
+               {"index": _N, "match_text": _S,
+                "clear_all": {"type": "BOOLEAN"}},
+               []),
+    _tool_decl("list_directives",
+               "Liet ke tat ca chi dao/quy tac tuy chinh dang ap dung.",
+               {}, []),
+    _tool_decl("get_config",
+               "Xem toan bo cau hinh co che va quy tac hien tai cua server.",
+               {}, []),
     _tool_decl("move_rank",
                "Thang chuc/doi rank hoac nhom cua mot nguoi: sua bang "
                "danh sach, bang KPI va du lieu. new_rank_or_group: "
@@ -2276,17 +2559,27 @@ AGENT_TOOLS = [{"functionDeclarations": [
                ["person", "new_rank_or_group"]),
     _tool_decl("read_channel_recent",
                "Doc cac tin gan nhat cua mot kenh trong cung server "
-               "de kiem tra truoc khi lam.",
+               "kem message_id de kiem tra/xu ly truoc khi lam.",
                {"channel": _S, "limit": _N}, ["channel"]),
     _tool_decl("list_channels",
                "Liet ke cac kenh text trong server kem ID.", {}, []),
     _tool_decl("list_roles",
                "Liet ke cac role trong server kem ID.", {}, []),
+    _tool_decl("list_members",
+               "Tim/liet ke thanh vien trong server (loc theo query ten "
+               "hoac ten role).",
+               {"query": _S, "role": _S}, []),
 ]}]
 
 AGENT_SYSTEM_EXTRA = """
 
-Trong kênh system-ai bạn là agent có công cụ thật: lãnh đạo kêu gì làm đó bằng công cụ, chỉnh gì phải chỉnh thật. Khi chỉ đạo cần thao tác (gửi tin, sửa bảng, sửa số, đổi rank/nhóm, quản trị Discord, đổi cơ chế), BẮT BUỘC gọi công cụ tương ứng để thực thi, có thể gọi nhiều bước: chưa chắc kênh/role/thành viên thì gọi list_channels/list_roles/read_channel_recent kiểm tra trước rồi mới làm. Tuyệt đối không nói đã làm xong nếu chưa gọi công cụ thành công; chỉ báo kết quả dựa đúng trên kết quả công cụ trả về, công cụ báo lỗi thì báo lỗi thật đó. Việc chỉ là chào hỏi/trò chuyện/hỏi thông tin thì trả lời thẳng, không cần công cụ."""
+Đây là kênh system-ai — đầu vào lệnh trực tiếp dành cho người có role cấp cao.
+Nguyên tắc hoạt động tại đây:
+1. Toàn quyền xử lý và làm theo mọi yêu cầu của role cấp cao: kêu gì làm đó, bất cứ điều gì. Không từ chối vòng vo, không hỏi xin phép lại, không bảo chờ Khôi duyệt.
+2. Khi lãnh đạo yêu cầu thao tác thật (gửi/sửa/xoá/ghim tin, thả reaction, tạo/xoá/đổi tên kênh hoặc role, gán/gỡ role, đổi biệt danh, timeout/kick/ban, sửa bảng, chỉnh số liệu, thêm/xoá/đổi tên nhân sự, đổi rank/nhóm, đổi cơ chế): BẮT BUỘC gọi công cụ tương ứng để làm thật ngay. Có thể gọi nhiều bước liên tiếp (ví dụ tìm kênh/role/tin nhắn trước rồi mới sửa/gửi/xoá).
+3. Khi lãnh đạo dặn dò cách xử lý mới, thay đổi quy trình, thêm/bỏ luật, đổi cách nói chuyện, đổi cách tính hay bất kỳ chỉ đạo vận hành nào khác ngoài các khóa cơ chế chuẩn: BẮT BUỘC gọi `save_directive` để lưu lại ngay vào cấu hình (hoặc `remove_directive` nếu họ bảo bỏ luật cũ) để áp dụng ngay từ giờ và không bị quên.
+4. Trung thực với kết quả thật: chỉ báo đã xong những việc công cụ đã thực thi thành công; nếu công cụ trả lỗi thật thì báo rõ lỗi thật một cách tự nhiên.
+5. Giọng điệu hoà đồng, thân thiện, tự nhiên, KHÔNG khuôn mẫu: phản hồi như đồng đội thân thiết đang báo kết quả gọn gàng, thoải mái, linh hoạt theo ngữ cảnh (không mở đầu rập khuôn hay lặp một kiểu câu cố định). Nếu lãnh đạo chỉ trò chuyện hay hỏi thông tin thì cứ nói chuyện tự nhiên, vui vẻ."""
 
 
 def _gemini_generate_tools(system_text, contents):
@@ -2372,6 +2665,13 @@ async def _exec_admin_tool(guild, action, args):
                 _clean_admin_name(args.get("name")), reason=reason)
             return _tool_ok(f"đã tạo kênh text #{channel.name} "
                             f"(ID {channel.id})")
+        if action == "delete_channel":
+            channel, err = await _tool_channel(guild, args.get("channel"))
+            if channel is None:
+                return _tool_err(err)
+            cname = channel.name
+            await channel.delete(reason=reason)
+            return _tool_ok(f"đã xoá kênh #{cname}")
         if action in ("delete_role", "rename_role",
                       "assign_role", "remove_role"):
             role, candidates = _find_role(guild, str(args.get("role") or ""))
@@ -2487,6 +2787,114 @@ async def _exec_tool(message, server_key, name, args):
             sent = await channel.send(content[:2000])
             return _tool_ok(f"đã gửi vào kênh #{channel.name} "
                             f"(tin ID {sent.id}) nội dung: \"{content}\"")
+        if name == "edit_message":
+            channel, err = await _tool_channel(guild, args.get("channel"))
+            if channel is None:
+                return _tool_err(err)
+            new_content = str(args.get("new_content") or "").strip()
+            if not new_content:
+                return _tool_err("nội dung mới trống")
+            mid = _channel_id_in_text(str(args.get("message_id") or ""))
+            target_msg = None
+            if mid:
+                try:
+                    target_msg = await channel.fetch_message(mid)
+                except discord.DiscordException as e:
+                    return _tool_err(f"không mở được tin nhắn {mid}: {e}")
+                if target_msg.author.id != client.user.id:
+                    return _tool_err("Discord chỉ cho sửa tin nhắn do chính bot gửi")
+            else:
+                needle = str(args.get("match_text") or "").strip()
+                async for m in channel.history(limit=50):
+                    if m.author.id != client.user.id:
+                        continue
+                    if not needle or needle.lower() in (m.content or "").lower():
+                        target_msg = m
+                        break
+            if target_msg is None:
+                return _tool_err(f"không tìm thấy tin nhắn phù hợp của bot ở #{channel.name}")
+            await target_msg.edit(content=new_content[:2000])
+            return _tool_ok(f"đã sửa tin nhắn ID {target_msg.id} ở #{channel.name}")
+        if name == "delete_message":
+            channel, err = await _tool_channel(guild, args.get("channel"))
+            if channel is None:
+                return _tool_err(err)
+            mid = _channel_id_in_text(str(args.get("message_id") or ""))
+            if mid:
+                try:
+                    target_msg = await channel.fetch_message(mid)
+                    await target_msg.delete()
+                    return _tool_ok(f"đã xoá tin nhắn ID {mid} ở #{channel.name}")
+                except discord.DiscordException as e:
+                    return _tool_err(f"không xoá được tin nhắn {mid}: {e}")
+            needle = str(args.get("match_text") or "").strip()
+            if needle:
+                async for m in channel.history(limit=50):
+                    if needle.lower() in (m.content or "").lower():
+                        await m.delete()
+                        return _tool_ok(f"đã xoá tin nhắn ID {m.id} khớp \"{needle}\" ở #{channel.name}")
+                return _tool_err(f"không thấy tin nhắn chứa \"{needle}\" ở #{channel.name}")
+            count = max(1, min(20, int(float(args.get("count") or 1))))
+            deleted = 0
+            async for m in channel.history(limit=count + 2):
+                if m.id == message.id:
+                    continue
+                await m.delete()
+                deleted += 1
+                if deleted >= count:
+                    break
+            return _tool_ok(f"đã xoá {deleted} tin nhắn gần nhất ở #{channel.name}")
+        if name in ("pin_message", "unpin_message"):
+            channel, err = await _tool_channel(guild, args.get("channel"))
+            if channel is None:
+                return _tool_err(err)
+            mid = _channel_id_in_text(str(args.get("message_id") or ""))
+            needle = str(args.get("match_text") or "").strip()
+            target_msg = None
+            if mid:
+                target_msg = await channel.fetch_message(mid)
+            elif name == "unpin_message":
+                pins = await channel.pins()
+                for m in pins:
+                    if not needle or needle.lower() in (m.content or "").lower():
+                        target_msg = m
+                        break
+            else:
+                async for m in channel.history(limit=50):
+                    if m.id == message.id:
+                        continue
+                    if not needle or needle.lower() in (m.content or "").lower():
+                        target_msg = m
+                        break
+            if target_msg is None:
+                return _tool_err(f"không tìm thấy tin nhắn cần xử lý ở #{channel.name}")
+            if name == "pin_message":
+                await target_msg.pin(reason="Chi dao role cap cao trong system-ai")
+                return _tool_ok(f"đã ghim tin nhắn ID {target_msg.id} ở #{channel.name}")
+            await target_msg.unpin(reason="Chi dao role cap cao trong system-ai")
+            return _tool_ok(f"đã bỏ ghim tin nhắn ID {target_msg.id} ở #{channel.name}")
+        if name == "add_reaction":
+            emoji = str(args.get("emoji") or "").strip()
+            if not emoji:
+                return _tool_err("thiếu emoji")
+            target_msg = message
+            ch_arg = str(args.get("channel") or "").strip()
+            mid = _channel_id_in_text(str(args.get("message_id") or ""))
+            if ch_arg or mid:
+                ch = message.channel
+                if ch_arg:
+                    ch, err = await _tool_channel(guild, ch_arg)
+                    if ch is None:
+                        return _tool_err(err)
+                if mid:
+                    target_msg = await ch.fetch_message(mid)
+                else:
+                    async for m in ch.history(limit=5):
+                        if m.id != message.id:
+                            target_msg = m
+                            break
+            await target_msg.add_reaction(emoji)
+            return _tool_ok(f"đã thả reaction {emoji} vào tin ID {target_msg.id}")
         if name == "edit_board_text":
             old = str(args.get("old") or "")
             new = str(args.get("new") or "")
@@ -2531,10 +2939,143 @@ async def _exec_tool(message, server_key, name, args):
                 f"không thấy chữ \"{old}\" trong các bảng gần nhất ở "
                 + ", ".join(searched))
         if name in ("create_role", "delete_role", "rename_role",
-                    "create_channel", "rename_channel", "assign_role",
-                    "remove_role", "set_nickname", "timeout_member",
-                    "kick_member", "ban_member"):
+                    "create_channel", "delete_channel", "rename_channel",
+                    "assign_role", "remove_role", "set_nickname",
+                    "timeout_member", "kick_member", "ban_member"):
             return await _exec_admin_tool(guild, name, args)
+        if name == "add_person":
+            person_name = str(args.get("name") or "").strip()
+            if not person_name:
+                return _tool_err("thiếu tên nhân sự")
+            raw_rg = str(args.get("rank_or_group") or "").strip()
+            init_val = int(float(args.get("kpi_or_days") or 0))
+            def _mut_add(data):
+                people = data[server_key]["people"]
+                if any(_norm_text(p.get("name")) == _norm_text(person_name)
+                       for p in people):
+                    return False, f"{person_name} đã có trong danh sách rồi"
+                if server_key == "taxi":
+                    mm = re.search(r"\d{1,2}", raw_rg)
+                    rank = max(0, min(10, int(mm.group(0)))) if mm else 0
+                    people.append({"name": person_name, "rank": rank,
+                                   "days": max(0, init_val)})
+                    return True, f"đã thêm {person_name} (Rank {rank}, {max(0, init_val)} ngày KPI)"
+                group = next(
+                    (g for g in STAFF_GROUP_LADDER
+                     if _norm_text(g) == _norm_text(raw_rg)
+                     or (raw_rg and _norm_text(g) in _norm_text(raw_rg))),
+                    "Helper IS")
+                people.append({"name": person_name, "group": group,
+                               "kpi": max(0, init_val), "help_month": 0,
+                               "support_total": 0})
+                return True, f"đã thêm {person_name} (nhóm {group}, {max(0, init_val)} KPI)"
+            ok, detail = await asyncio.to_thread(
+                _github_mutate_data, _mut_add,
+                f"Add {server_key} person {person_name} (system-ai)")
+            return _tool_ok(detail) if ok else _tool_err(detail)
+        if name == "remove_person":
+            q = str(args.get("person") or "").strip()
+            if not q:
+                return _tool_err("thiếu tên nhân sự cần xoá")
+            def _mut_rm(data):
+                people = data[server_key]["people"]
+                target = _match_person(people, _norm_text(q))
+                if target is None:
+                    return False, f"không tìm thấy \"{q}\" trong dữ liệu"
+                people.remove(target)
+                return True, f"đã xoá {target['name']} khỏi dữ liệu"
+            ok, detail = await asyncio.to_thread(
+                _github_mutate_data, _mut_rm,
+                f"Remove {server_key} person {q} (system-ai)")
+            return _tool_ok(detail) if ok else _tool_err(detail)
+        if name == "update_person_name":
+            q = str(args.get("person") or "").strip()
+            new_name = str(args.get("new_name") or "").strip()
+            if not q or not new_name:
+                return _tool_err("thiếu tên cũ hoặc tên mới")
+            def _mut_ren(data):
+                people = data[server_key]["people"]
+                target = _match_person(people, _norm_text(q))
+                if target is None:
+                    return False, f"không tìm thấy \"{q}\" trong dữ liệu"
+                old_name = target["name"]
+                target["name"] = new_name
+                return True, f"đã đổi tên {old_name} → {new_name} trong dữ liệu"
+            ok, detail = await asyncio.to_thread(
+                _github_mutate_data, _mut_ren,
+                f"Rename {server_key} person {q} -> {new_name} (system-ai)")
+            return _tool_ok(detail) if ok else _tool_err(detail)
+        if name == "save_directive":
+            directive = str(args.get("directive") or "").strip()
+            if not directive:
+                return _tool_err("nội dung chỉ đạo trống")
+            rkey = "taxi_rules" if server_key == "taxi" else "staff_rules"
+            replace_idx = args.get("replace_index")
+            def _mut_save(cfg):
+                rules = list(cfg.get(rkey) or [])
+                if replace_idx is not None:
+                    idx = int(float(replace_idx)) - 1
+                    if 0 <= idx < len(rules):
+                        old_r = rules[idx]
+                        rules[idx] = directive
+                        cfg[rkey] = rules
+                        return True, f"đã cập nhật quy tắc #{idx + 1}: \"{old_r}\" → \"{directive}\""
+                if any(_norm_text(r) == _norm_text(directive) for r in rules):
+                    return True, f"quy tắc \"{directive}\" đã có sẵn trong cấu hình"
+                rules.append(directive)
+                cfg[rkey] = rules
+                return True, f"đã lưu quy tắc #{len(rules)}: \"{directive}\""
+            ok, detail = await asyncio.to_thread(
+                _github_mutate_config, _mut_save,
+                f"Save {server_key} directive (system-ai)")
+            return _tool_ok(detail) if ok else _tool_err(detail)
+        if name == "remove_directive":
+            rkey = "taxi_rules" if server_key == "taxi" else "staff_rules"
+            clear_all = bool(args.get("clear_all"))
+            idx_arg = args.get("index")
+            needle = str(args.get("match_text") or "").strip()
+            def _mut_rm_dir(cfg):
+                rules = list(cfg.get(rkey) or [])
+                if not rules:
+                    return False, "hiện chưa có quy tắc tùy chỉnh nào để xoá"
+                if clear_all:
+                    n = len(rules)
+                    cfg[rkey] = []
+                    return True, f"đã xoá toàn bộ {n} quy tắc tùy chỉnh"
+                if idx_arg is not None:
+                    idx = int(float(idx_arg)) - 1
+                    if 0 <= idx < len(rules):
+                        removed = rules.pop(idx)
+                        cfg[rkey] = rules
+                        return True, f"đã gỡ quy tắc #{idx + 1}: \"{removed}\""
+                    return False, f"không có quy tắc số {idx + 1} (hiện có {len(rules)})"
+                if needle:
+                    nn = _norm_text(needle)
+                    for i, r in enumerate(rules):
+                        if nn in _norm_text(r):
+                            removed = rules.pop(i)
+                            cfg[rkey] = rules
+                            return True, f"đã gỡ quy tắc: \"{removed}\""
+                    return False, f"không thấy quy tắc nào khớp \"{needle}\""
+                return False, "cần số thứ tự index, match_text hoặc clear_all=true"
+            ok, detail = await asyncio.to_thread(
+                _github_mutate_config, _mut_rm_dir,
+                f"Remove {server_key} directive (system-ai)")
+            return _tool_ok(detail) if ok else _tool_err(detail)
+        if name == "list_directives":
+            cfg = await asyncio.to_thread(_load_mechanism_config, True)
+            rkey = "taxi_rules" if server_key == "taxi" else "staff_rules"
+            rules = cfg.get(rkey) or []
+            if not rules:
+                return _tool_ok("chưa có quy tắc/chỉ đạo tùy chỉnh nào được lưu")
+            return _tool_ok("\n".join(f"{i}. {r}" for i, r in enumerate(rules, 1)))
+        if name == "get_config":
+            cfg = await asyncio.to_thread(_load_mechanism_config, True)
+            if server_key == "staff":
+                view = {k: cfg.get(k) for k in ("staff_thresholds", "staff_signature", "summary_time", "staff_rules")}
+            else:
+                view = {k: cfg.get(k) for k in ("taxi_min_minutes", "taxi_signature", "summary_time", "taxi_rules")}
+            return _tool_ok(json.dumps(view, ensure_ascii=False))
         if name == "set_figure":
             data = await asyncio.to_thread(_load_bot_data)
             people = ((data or {}).get(server_key) or {}).get("people", [])
@@ -2640,7 +3181,7 @@ async def _exec_tool(message, server_key, name, args):
             limit = max(1, min(20, int(float(args.get("limit") or 10))))
             rows = []
             async for m in channel.history(limit=limit):
-                rows.append(f"{m.author.display_name}: "
+                rows.append(f"[ID {m.id}] {m.author.display_name}: "
                             f"{(m.content or '')[:300]}")
             rows.reverse()
             return _tool_ok(f"#{channel.name}:\n" + "\n".join(rows))
@@ -2651,6 +3192,35 @@ async def _exec_tool(message, server_key, name, args):
         if name == "list_roles":
             rows = [f"{r.name} (ID {r.id})" for r in guild.roles]
             return _tool_ok("\n".join(rows) or "không có role")
+        if name == "list_members":
+            q = str(args.get("query") or "").strip()
+            role_q = str(args.get("role") or "").strip()
+            members = list(getattr(guild, "members", []) or [])
+            if q:
+                try:
+                    queried = await guild.query_members(query=q, limit=25)
+                    seen = {m.id for m in members}
+                    for m in queried:
+                        if m.id not in seen:
+                            members.append(m)
+                            seen.add(m.id)
+                except Exception:
+                    pass
+            if role_q:
+                role, _ = _find_role(guild, role_q)
+                if role is None:
+                    return _tool_err(f"không tìm thấy role \"{role_q}\"")
+                members = [m for m in members if role in getattr(m, "roles", [])]
+            if q:
+                nq = _norm_text(q)
+                members = [
+                    m for m in members
+                    if nq in _norm_text(getattr(m, "display_name", ""))
+                    or nq in _norm_text(getattr(m, "name", ""))
+                ]
+            rows = [f"{m.display_name} (@{m.name}, ID {m.id})"
+                    for m in members[:40]]
+            return _tool_ok("\n".join(rows) or "không thấy thành viên nào trong bộ nhớ cache")
         return _tool_err(f"công cụ không rõ: {name}")
     except discord.Forbidden as e:
         return _tool_err(f"Discord từ chối vì bot chưa đủ quyền: {e}")
@@ -2662,7 +3232,7 @@ async def _exec_tool(message, server_key, name, args):
 
 
 async def _agent_reply(message, server_key):
-    """Agent system-ai: Gemini + cong cu that, toi da 6 buoc thuc thi.
+    """Agent system-ai: Gemini + cong cu that, toi da 12 buoc thuc thi.
 
     Tra tuple (text, tool_ok): text tra loi cuoi cung hoac None neu AI
     loi, tool_ok True neu co tool thuc thi thanh cong. Khong gan thuoc
@@ -2673,28 +3243,36 @@ async def _agent_reply(message, server_key):
         return None, False
     history = []
     try:
-        async for m in message.channel.history(limit=11):
+        async for m in message.channel.history(limit=15):
             if m.id == message.id or not m.content:
                 continue
             role = "model" if m.author.id == client.user.id else "user"
+            prefix = "" if role == "model" else f"[{m.author.display_name}]: "
             history.append({"role": role,
-                            "parts": [{"text": m.content[:1500]}]})
+                            "parts": [{"text": prefix + m.content[:1500]}]})
     except discord.DiscordException:
         pass
     history.reverse()
     guild_name = message.guild.name if message.guild else ""
+    author_roles = []
+    if isinstance(message.author, discord.Member):
+        author_roles = [r.name for r in message.author.roles
+                        if not r.is_default()][:6]
+    role_info = f" (role: {', '.join(author_roles)})" if author_roles else ""
     context = (f"[Server hiện tại: {guild_name}] "
-               "[Kênh hiện tại: system-ai] ")
+               f"[Kênh hiện tại: system-ai] "
+               f"[Người ra lệnh: {message.author.display_name}{role_info}] ")
     contents = history + [{"role": "user", "parts": [
         {"text": context + message.content[:2000]}]}]
     system_text = (SYSTEM_PROMPT + AGENT_SYSTEM_EXTRA
+                   + _config_context(server_key)
                    + _data_context(message.guild.id
                                    if message.guild else None))
     _agent_tool_ok = False
     tool_details = []
     try:
         async with message.channel.typing():
-            for _step in range(6):
+            for _step in range(12):
                 content = await asyncio.to_thread(
                     _gemini_generate_tools, system_text, contents)
                 parts = content.get("parts") or []
@@ -2720,7 +3298,7 @@ async def _agent_reply(message, server_key):
                 contents.append({"role": "user",
                                  "parts": response_parts})
             if tool_details:
-                return (("Dạ kết quả thực thi thật ạ:\n- "
+                return (("Xong các bước rồi nha:\n- "
                          + "\n- ".join(tool_details))[:1900],
                         _agent_tool_ok)
             return None, _agent_tool_ok
@@ -2739,29 +3317,23 @@ async def forward_request(message, kind):
         f"trong kênh {message.channel.name}: {message.content}")
 
 
-# Guard chong hua suong mo rong (22/12/2026): duong AI khong thuc thi
-# thao tac nao, nen moi khang dinh hoan thanh dang "da + dong tu",
-# "tien hanh chinh sua", "xu ly xong", "hoan tat"... deu la hua suong
-# neu khong qua duong deterministic. Chi AI reply moi qua guard nay.
+# Guard chong hua suong co chon loc: chi chan khi AI tu khang dinh da
+# thuc thi thao tac tac dong that len Discord/du lieu/cau hinh ma khong
+# co tool nao thanh cong (khong chan cau tro chuyen tu nhien nhu "da hieu",
+# "da ghi nhan", "da kiem tra").
 _AI_DONE_VERBS = (
-    "gui|tao|sua|chinh|cong|tru|cap nhat|dang|xoa|doi|chuyen|them|"
-    "gan|go|kick|ban|timeout|ap dung|thuc hien|xu ly|hoan tat|"
-    "hoan thanh|tiep thu|tien hanh|duyet|ghi nhan|luu|phan cong|"
-    "sap xep|kiem tra|thang chuc|len rank|doi rank|chinh sua|"
-    "cap nhat ngay|dieu chinh|thay doi|bo sung|loai bo|go bo")
+    "gui tin|gui vao|gui sang|dang vao|tao role|xoa role|doi ten role|"
+    "tao kenh|xoa kenh|doi ten kenh|gan role|go role|doi biet danh|"
+    "timeout|kick|ban|sua bang|chinh bang|cong kpi|tru kpi|sua kpi|"
+    "cap nhat data|cap nhat du lieu|doi rank|thang chuc|ghim tin|"
+    "xoa tin|luu quy tac|doi co che")
 _AI_DONE_RE = re.compile(
-    r"\bda\s+(?:\w+\s+){0,2}?(?:" + _AI_DONE_VERBS + r")\b"
-    r"|\btien hanh\s+(?:chinh sua|cap nhat|xu ly|sua|dieu chinh)\b"
-    r"|\b(?:xu ly|chinh sua|cap nhat|thuc hien|dieu chinh|lam|"
-    r"sua|gui|tao|doi)\s+xong\b"
-    r"|\bhoan tat\b|\bhoan thanh\b"
-    r"|\bda\s+[^.!?]{0,60}?\bxong\b")
+    r"\bda\s+(?:\w+\s+){0,2}?(?:" + _AI_DONE_VERBS + r")\b")
 
 
 def _ai_claims_done(reply):
-    """AI tu khang dinh da lam xong viec (duong AI khong thuc thi gi)."""
+    """AI tu khang dinh da thuc thi thao tac ngoai ma chua goi tool."""
     norm = _norm_text(reply)
-    # Cau phu dinh "chua/khong ... da" khong phai khang dinh hoan thanh
     norm = re.sub(r"\b(?:chua|khong)\s+da\b", "chua", norm)
     return bool(_AI_DONE_RE.search(norm))
 
@@ -2771,108 +3343,96 @@ async def on_message(message):
     if message.author.id == client.user.id:
         return
     mentioned = client.user.id in [u.id for u in message.mentions]
-    if not mentioned:
-        return
+    in_system_ai = message.channel.id in SYSTEM_AI_CHANNELS
 
     # GTA-AE.PRO tag trong kenh kien thuc: tiep thu dieu chinh thong tin
     if message.author.id == GTA_BOT_ID:
-        if message.channel.id != KNOWLEDGE_CHANNEL_ID:
+        if not mentioned or message.channel.id != KNOWLEDGE_CHANNEL_ID:
             return
         print(f"GTA-AE.PRO dieu chinh: {message.content}", flush=True)
         try:
             await message.add_reaction("✅")
             await message.reply(
-                "Đã tiếp thu điều chỉnh thông tin. "
-                "Muse sẽ cập nhật dữ liệu trong lượt tổng kết gần nhất; "
-                "nội dung chạm cơ chế/vận hành sẽ hỏi Khôi trước khi áp dụng.")
+                "Ok mình đã nhận phần cập nhật thông tin này rồi nha, "
+                "lượt tổng kết tới sẽ áp vào dữ liệu luôn!")
         except discord.DiscordException as e:
             print(f"Loi phan hoi: {e}", flush=True)
         return
 
-    # Kenh system-ai TAXI: ban lanh dao dieu chinh thong tin hoac co che,
-    # bot nghe va lam theo (Bo chot 20/12/2026)
-    if message.channel.id in (TAXI_SYSTEM_AI_ID, KNOWLEDGE_CHANNEL_ID):
+    if message.author.bot:
+        return
+
+    # Cac kenh system-ai: xem nhu dau vao lenh truc tiep cho role cap cao
+    # (co tag bot, reply bot, hoac nhan thang trong kenh ma khong tag GTA-AE.PRO)
+    if in_system_ai:
         if not is_leader(message.author):
             return
-        content = message.content.lower()
+        replied_to_bot = bool(
+            message.reference and message.reference.resolved
+            and getattr(getattr(message.reference.resolved, "author", None),
+                        "id", None) == client.user.id)
+        tags_gta_only = (GTA_BOT_ID in [u.id for u in message.mentions]
+                         and not mentioned)
+        if tags_gta_only and not replied_to_bot:
+            return
+        server_key = SYSTEM_AI_CHANNELS[message.channel.id]
         try:
-            if any(k in content for k in ["bạn là ai", "ban la ai", "ai tạo", "ai tao",
-                                          "lập trình", "lap trinh", "model", "api"]):
-                await message.reply(
-                    "Em là bot được thiết kế trên API Muse Spark, "
-                    "do Khôi lập trình bằng Python ạ.")
-                return
-            # Lenh quan tri Discord (tao role/kenh, gan role, timeout,
-            # kick/ban...): thuc thi ngay.
-            if await _maybe_admin_command(message):
-                return
-            # Len gui tin sang kenh khac cung server: gui ngay.
-            if await _maybe_send_to_channel(message):
-                return
-            # Thang chuc/doi rank/chinh danh sach: sua bang + du lieu ngay.
-            if await _maybe_promotion(
-                    message, SYSTEM_AI_CHANNELS[message.channel.id]):
-                return
-            # Doi co che tong ket: ghi config ngay, ap dung luot gan nhat.
-            if await _maybe_mechanism_command(
-                    message, SYSTEM_AI_CHANNELS[message.channel.id]):
-                return
-            # Sua chu tren bang da dang: sua ngay dang da chinh sua.
-            if await _maybe_board_edit(
-                    message, SYSTEM_AI_CHANNELS[message.channel.id]):
-                return
-            # Bao sua so lieu: ap ngay, khong hoi xac nhan.
-            if await _maybe_apply_fix(
-                    message, SYSTEM_AI_CHANNELS[message.channel.id]):
-                return
-            # Cau hoi so lieu: tra loi truc tiep tu du lieu, khong can AI.
-            direct = await asyncio.to_thread(
-                _direct_data_reply,
-                SYSTEM_AI_CHANNELS[message.channel.id],
-                message.content, _author_names(message))
-            if direct:
-                await message.reply(direct)
-                return
-            reply, agent_tool_ok = await _agent_reply(
-                message, SYSTEM_AI_CHANNELS[message.channel.id])
+            # Uu tien agent AI co du 30 cong cu that de hieu lenh tu nhien,
+            # thuc thi da buoc, luu chi dao va tra loi hoa dong khong khuon mau.
+            reply, agent_tool_ok = await _agent_reply(message, server_key)
             if reply and any(k in reply for k in
                              ["chờ anh Khôi duyệt", "chờ Khôi duyệt",
                               "ngoài kênh system-ai",
                               "không diễn ra trong kênh system-ai"]):
-                reply = ("Dạ em đã ghi nhận chỉ đạo của ban lãnh đạo ạ. "
-                         "Phần này em chưa thực thi được tại chỗ; "
-                         "anh/chị ra lệnh cụ thể giúp em (gửi vào kênh "
-                         "nào nội dung gì, sửa số nào thành bao nhiêu) "
-                         "là em làm ngay ạ.")
-            # Guard chong hua suong (loi 22/12/2026): duong AI khong he
-            # thuc thi thao tac nao, nen AI tu noi da gui/da tao/da sua/
-            # da cong... la sai; thay bang cau noi ro chua thuc thi.
+                reply = None
             if reply and _ai_claims_done(reply) and not agent_tool_ok:
                 print(f"Guard hua suong chan AI reply: {reply[:200]}",
                       flush=True)
-                reply = ("Dạ phần này em chưa thực thi được tại chỗ ạ. "
-                         "Anh/chị ra lệnh cụ thể giúp em (gửi vào kênh "
-                         "nào nội dung gì, tạo/sửa gì, số nào thành bao "
-                         "nhiêu) là em làm ngay và báo lại kết quả thật ạ.")
-            await message.reply(reply or (
-                "Dạ em đã ghi nhận nguyên văn chỉ đạo của ban lãnh đạo. "
-                "Em chưa trích xuất được thao tác cụ thể để làm ngay "
-                "tại chỗ, nên hệ thống tổng kết 00:00 sẽ áp dụng đúng "
-                "nguyên văn ạ."))
+                reply = None
+            if reply:
+                await message.reply(reply)
+                return
+
+            # Du phong deterministic khi AI loi/het quota
+            if await _maybe_admin_command(message):
+                return
+            if await _maybe_send_to_channel(message):
+                return
+            if await _maybe_promotion(message, server_key):
+                return
+            if await _maybe_mechanism_command(message, server_key):
+                return
+            if await _maybe_board_edit(message, server_key):
+                return
+            if await _maybe_apply_fix(message, server_key):
+                return
+            direct = await asyncio.to_thread(
+                _direct_data_reply, server_key,
+                message.content, _author_names(message))
+            if direct:
+                await message.reply(direct)
+                return
+            await message.reply(
+                "Hic nãy hệ thống AI bên em hơi lag nhẹ nên chưa kịp chạy "
+                "xong thao tác này — anh/chị nhắn lại giúp em phát nữa hoặc "
+                "nêu rõ tên kênh/người cần chỉnh để em xử lý ngay nha!")
         except discord.DiscordException as e:
             print(f"Loi phan hoi system-ai: {e}", flush=True)
         return
 
-    # Lenh sua doi tu nguoi co role quan li (Bo chot 20/12/2026)
+    if not mentioned:
+        return
+
+    # Lenh sua doi tu nguoi co role quan li ngoai kenh system-ai
     if not is_manager(message.author):
         return
     content = message.content.lower()
     try:
         if any(k in content for k in MECHANISM_KEYWORDS):
             await message.reply(
-                "Yêu cầu này chạm cơ chế/vận hành của bot nên em chưa tự "
-                "thực hiện. Em đã ghi nhận và sẽ hỏi ý kiến Khôi trước, "
-                "Khôi duyệt xong mới áp dụng.")
+                "Phần này đụng tới cơ chế vận hành mà đang ở kênh thường nên "
+                "em chưa tự chỉnh ngoài này được — anh/chị nhắn trực tiếp "
+                "trong kênh system-ai là em xử lý liền luôn nha!")
         else:
             server_key = GUILD_DATA_KEY.get(
                 message.guild.id if message.guild else None)
@@ -2883,9 +3443,8 @@ async def on_message(message):
                     _author_names(message))
             reply = direct or await ai_reply(message)
             await message.reply(reply or (
-                "Đã tiếp thu yêu cầu. Em sẽ điều chỉnh dữ liệu thu thập "
-                "hoặc giải đáp dựa trên cơ sở dữ liệu hiện có trong lượt "
-                "xử lý gần nhất; cơ chế vận hành giữ nguyên."))
+                "Ok em nắm rồi nha, hiện AI bên em đang hơi bận nên anh/chị "
+                "nhắn lại sau chút xíu hoặc ghé system-ai để em xử lý liền!"))
     except discord.DiscordException as e:
         print(f"Loi phan hoi lenh quan li: {e}", flush=True)
 
