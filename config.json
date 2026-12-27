@@ -9,7 +9,9 @@
   "taxi_signature": "BOT TAXI",
   "staff_signature": "BOT",
   "summary_time": "00:00",
-  "staff_rules": [],
+  "staff_rules": [
+    "Lệnh ?ct <thoi_gian>: Khi có thành viên dùng lệnh ?ct (ví dụ ?ct 10s, ?ct 1 phút...), bot sẽ thực hiện đếm ngược thời gian về 0 và gửi thông báo hết giờ vào kênh."
+  ],
   "taxi_rules": [],
   "staff_mechanisms": [
     {
