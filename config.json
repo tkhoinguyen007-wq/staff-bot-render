@@ -14,7 +14,8 @@
     "Kênh system-ai có ID là 1220941804195549224"
   ],
   "taxi_rules": [
-    "Darius Invasion khong can phai diem danh vi la cap cao / Ban Lanh Dao."
+    "Darius Invasion khong can phai diem danh vi la cap cao / Ban Lanh Dao.",
+    "Xử lý đơn tuyển dụng tại kênh 1581232442377764987: Khi có người nộp đơn, tự động đổi biệt danh của họ thành tên mà họ cung cấp và cấp role 1581188644851556443 cho họ."
   ],
   "staff_mechanisms": [
     {
