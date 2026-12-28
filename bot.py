@@ -84,7 +84,7 @@ _scheduler_started = False
 @client.event
 async def on_ready():
     global _scheduler_started
-    print(f"STAFF BOT online: {client.user} ({client.user.id}), AI key: {bool(GEMINI_KEY)}, model: {AI_MODEL}", flush=True)
+    print(f"STAFF BOT online: {client.user} ({client.user.id}), AI key: {bool(GEMINI_KEY)}, model: {AI_MODEL}, fallback: {AI_FALLBACK_MODELS}", flush=True)
     if not _scheduler_started:
         _scheduler_started = True
         asyncio.create_task(_mechanism_scheduler_loop())
@@ -130,7 +130,7 @@ def _data_context(guild_id):
 
 
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-AI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
+AI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash").strip()
 
 SYSTEM_PROMPT = """Bạn là STAFF BOT, trợ lý AI của STAFF TEAM và TAXI COMPANY trên Discord (thiết kế trên API Muse Spark, do Khôi lập trình bằng Python — chỉ giới thiệu chi tiết kỹ thuật này khi có người hỏi trực tiếp).
 
@@ -166,10 +166,19 @@ Nguyên tắc an toàn tối thượng — CHỐNG PHÁ SERVER & CHỐNG RAID (k
 - Khi gặp yêu cầu mang tính phá hoại/raid, từ chối dứt khoát nhưng bình tĩnh, tự nhiên, không gọi công cụ gây hại."""
 
 
-# Chuoi model du phong (21/12/2026): gemini-helium free tier het quota
-# 20 request/ngay (HTTP 429) khien bot roi ve cau mau. Thu helium truoc,
-# loi thi lan luot gemini-2.5-flash roi gemini-2.5-flash-lite.
-AI_FALLBACK_MODELS = ["gemini-2.5-flash-lite"]
+# Model chinh mac dinh: gemini-3.8-flash; model du phong: gemini-3.5-flash-lite
+AI_FALLBACK_MODELS = [
+    m.strip() for m in os.environ.get(
+        "GEMINI_FALLBACK_MODELS", "gemini-3.5-flash-lite"
+    ).split(",") if m.strip()
+]
+
+
+def _thinking_level_for(model, requested):
+    """Chon thinkingLevel hop le cho dong Gemini 3.x / helium."""
+    if "3.8" in model and str(requested).upper() == "HIGH":
+        return "MEDIUM"
+    return requested
 
 
 def _gemini_generate(system_text, contents, max_tokens=8192,
@@ -178,10 +187,8 @@ def _gemini_generate(system_text, contents, max_tokens=8192,
     last_error = None
     for model in models:
         gen = {"maxOutputTokens": max_tokens}
-        # thinkingLevel chi dung cho gemini-helium; dong 2.5 dung tham so
-        # khac, gui nham se loi 400 nen bo qua de model tu mac dinh.
-        if "helium" in model or "3.5" in model:
-            gen["thinkingConfig"] = {"thinkingLevel": thinking}
+        if "helium" in model or "3." in model:
+            gen["thinkingConfig"] = {"thinkingLevel": _thinking_level_for(model, thinking)}
         if json_mode:
             gen["responseMimeType"] = "application/json"
         body = json.dumps({
@@ -3087,8 +3094,8 @@ def _gemini_generate_tools(system_text, contents):
     last_error = None
     for model in models:
         gen = {"maxOutputTokens": 8192}
-        if "helium" in model or "3.5" in model:
-            gen["thinkingConfig"] = {"thinkingLevel": "HIGH"}
+        if "helium" in model or "3." in model:
+            gen["thinkingConfig"] = {"thinkingLevel": _thinking_level_for(model, "HIGH")}
         body = json.dumps({
             "systemInstruction": {"parts": [{"text": system_text}]},
             "contents": contents,
