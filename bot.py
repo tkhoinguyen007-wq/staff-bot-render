@@ -435,21 +435,21 @@ def _build_api_status_embed(probes):
 
     if not GEMINI_KEY or (not primary_probe.get("ok") and primary_probe.get("http_code") != 429):
         color = discord.Color.red()
-        status_text = "🔴 **Đang gặp lỗi kết nối** — Bot tạm chưa gọi được AI."
+        status_text = "**Đang gặp lỗi kết nối** — Bot tạm chưa gọi được AI."
     elif primary_probe.get("http_code") == 429 or tot_rpd >= API_RPD_LIMIT:
         color = discord.Color.red()
-        status_text = "🔴 **Đang chạm giới hạn** — Bot cần chờ hồi lượt."
+        status_text = "**Đang chạm giới hạn** — Bot cần chờ hồi lượt."
     elif used_ratio >= 0.8:
         color = discord.Color.orange()
-        status_text = f"🟠 **Sắp chạm giới hạn hôm nay** — Đã dùng {used_pct}% hạn mức."
+        status_text = f"**Sắp chạm giới hạn hôm nay** — Đã dùng {used_pct}% hạn mức."
     elif primary_cooling:
         color = discord.Color.gold()
-        status_text = "🟡 **Đang hơi bận** — Bot tạm dùng model dự phòng để giữ tốc độ mượt."
+        status_text = "**Đang hơi bận** — Bot tạm dùng model dự phòng để giữ tốc độ mượt."
     else:
         avg_s = (sum(recent_lats) / len(recent_lats) / 1000.0) if recent_lats else None
         speed_note = f" (trung bình ~{avg_s:.1f} giây/câu)" if avg_s else ""
         color = discord.Color.green()
-        status_text = f"🟢 **Ổn định** — Bot đang hoạt động bình thường{speed_note}."
+        status_text = f"**Ổn định** — Bot đang hoạt động bình thường{speed_note}."
 
     display_primary = "Gemini Helium"
     display_fallback = "Gemini 3.5 Flash"
@@ -496,18 +496,18 @@ def _build_api_status_embed(probes):
                     f"(trước mốc làm mới 00:00 còn {reset_str})."
                 )
     if tot_429 > 0 and remaining_rpd > 0:
-        eta_text += f"\n⚠️ Đã có `{tot_429}` lần chạm giới hạn tốc độ phút — nên giãn nhẹ nhịp hỏi nếu gọi liên tục."
+        eta_text += f"\nLưu ý: Đã có `{tot_429}` lần chạm giới hạn tốc độ phút — nên giãn nhẹ nhịp hỏi nếu gọi liên tục."
 
     avg_tok = (tot_tpd // max(1, tot_ok)) if tot_ok > 0 else 0
     tok_note = f" *(~{avg_tok:,} token/lượt)*" if avg_tok > 0 else ""
 
     embed = discord.Embed(
-        title="🤖 Tình trạng & Hạn mức Bot AI",
+        title="TÌNH TRẠNG & HẠN MỨC BOT AI",
         color=color,
         timestamp=datetime.datetime.now(datetime.timezone.utc),
     )
     embed.add_field(
-        name="🧠 Model & Tình trạng",
+        name="MODEL & TÌNH TRẠNG",
         value=(
             f"**Model chính:** `{display_primary}` · **Model phụ:** `{display_fallback}`\n"
             f"**Đang chạy:** {model_text}\n"
@@ -516,7 +516,7 @@ def _build_api_status_embed(probes):
         inline=False,
     )
     embed.add_field(
-        name="📊 Hạn mức đã sử dụng hôm nay",
+        name="HẠN MỨC ĐÃ SỬ DỤNG HÔM NAY",
         value=(
             f"`{_progress_bar(used_ratio)}` **{used_pct}%** (`{tot_rpd:,}` / `{API_RPD_LIMIT:,}` lượt)\n"
             f"**Token đã dùng:** `{tot_tpd:,}` token{tok_note}\n"
@@ -525,7 +525,7 @@ def _build_api_status_embed(probes):
         inline=False,
     )
     embed.add_field(
-        name="⏳ Dự báo thời gian còn lại",
+        name="DỰ BÁO THỜI GIAN CÒN LẠI",
         value=eta_text,
         inline=False,
     )
