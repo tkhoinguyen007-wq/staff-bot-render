@@ -385,148 +385,152 @@ def _fmt_uptime(seconds):
     return f"{h}h {m}m {sec}s"
 
 
+API_RPD_LIMIT = int(os.environ.get("API_RPD_LIMIT", "500"))
+API_RPM_LIMIT = int(os.environ.get("API_RPM_LIMIT", "15"))
+API_TPM_LIMIT = int(os.environ.get("API_TPM_LIMIT", "250000"))
+
+
+def _progress_bar(ratio, width=10):
+    r = max(0.0, min(1.0, float(ratio)))
+    filled = int(round(r * width))
+    return "█" * filled + "░" * (width - filled)
+
+
+def _fmt_hours_mins(hours):
+    mins = max(1, int(round(hours * 60)))
+    h, m = divmod(mins, 60)
+    if h and m:
+        return f"{h} giờ {m} phút"
+    if h:
+        return f"{h} giờ"
+    return f"{m} phút"
+
+
 def _build_api_status_embed(probes):
-    """Tao Discord Embed chi tiet ve Rate Limit (RPM/TPM/RPD) & trang thai Gemini API."""
+    """Tao Discord Embed ngan gon, de hieu ve model dang dung & han muc da su dung."""
     now = time.time()
     all_models = [AI_MODEL] + [m for m in AI_FALLBACK_MODELS if m != AI_MODEL]
+    active_model = _ordered_ai_models()[0]
     primary_probe = probes[0] if probes else {"ok": False, "http_code": 0, "latency_ms": 0}
-    key_masked = (f"Đã cấu hình (`****...{GEMINI_KEY[-4:]}`)"
-                  if len(GEMINI_KEY) >= 8 else ("Đã cấu hình" if GEMINI_KEY else "Chưa cấu hình"))
-    if not GEMINI_KEY:
-        color = discord.Color.red()
-        key_state = "❌ Thiếu `GEMINI_API_KEY`"
-    elif primary_probe.get("ok"):
-        color = discord.Color.green()
-        key_state = f"✅ Hoạt động (`HTTP 200` · ping `{primary_probe['latency_ms']}ms`)"
-    elif primary_probe.get("http_code") == 429:
-        color = discord.Color.orange()
-        key_state = f"⚠️ Đang bị Rate Limit (`HTTP 429`)"
-    else:
-        color = discord.Color.red()
-        key_state = f"❌ Lỗi (`HTTP {primary_probe.get('http_code') or '?'}`)"
 
-    embed = discord.Embed(
-        title="📊 Chỉ số Rate Limit & Trạng thái Gemini API",
-        color=color,
-        timestamp=datetime.datetime.now(datetime.timezone.utc),
-    )
-
-    in_lim = primary_probe.get("input_limit")
-    out_lim = primary_probe.get("output_limit")
-    ctx_line = (f"`{in_lim:,}` input / `{out_lim:,}` output tokens"
-                if in_lim and out_lim else "Không đọc được")
-    embed.add_field(
-        name="🔑 Kết nối & Cấu hình",
-        value=(
-            f"- **API Key**: {key_masked} — {key_state}\n"
-            f"- **Model chính**: `{AI_MODEL}`\n"
-            f"- **Model phụ**: " + (", ".join(f"`{m}`" for m in AI_FALLBACK_MODELS) or "Không có") + "\n"
-            f"- **Giới hạn context**: {ctx_line}\n"
-            f"- **Timeout / Cooldown**: `{AI_PRIMARY_TIMEOUT}s` (chính) · `{AI_FALLBACK_TIMEOUT}s` (lite) · tạm nghỉ `{AI_COOLDOWN_SEC}s`\n"
-            f"- **Uptime bot**: `{_fmt_uptime(now - _BOT_STARTED_AT)}`"
-        ),
-        inline=False,
-    )
-
-    # Tong hop RPM / TPM / RPD / TPD toan bo key
     tot_rpm = tot_tpm = tot_rpd = tot_tpd = 0
-    tot_pt = tot_ot = tot_tt = 0
-    tot_429 = tot_503 = tot_to = 0
-    model_lines = []
+    tot_ok = tot_429 = 0
+    recent_lats = []
     with _API_STATS_LOCK:
         tracked = list(dict.fromkeys(all_models + list(_API_STATS.keys())))
         for m in tracked:
             st = _get_model_stat(m)
-            rpm = sum(1 for t in st["req_ts"] if now - t < 60.0)
-            tpm = sum(n for t, n in st["tok_events"] if now - t < 60.0)
-            rpd = st["rpd"]
-            tpd = st["tpd"]
-            tot_rpm += rpm
-            tot_tpm += tpm
-            tot_rpd += rpd
-            tot_tpd += tpd
-            tot_pt += st["prompt_tokens"]
-            tot_ot += st["output_tokens"]
-            tot_tt += st["thought_tokens"]
+            tot_rpm += sum(1 for t in st["req_ts"] if now - t < 60.0)
+            tot_tpm += sum(n for t, n in st["tok_events"] if now - t < 60.0)
+            tot_rpd += st["rpd"]
+            tot_tpd += st["tpd"]
+            tot_ok += st["ok"]
             tot_429 += st["err_429"]
-            tot_503 += st["err_503"]
-            tot_to += st["err_timeout"]
+            if st["latencies_ms"]:
+                recent_lats.extend(st["latencies_ms"][-5:])
 
-            cool_left = int(_MODEL_COOLDOWN.get(m, 0.0) - now)
-            if cool_left > 0:
-                badge = f"🟡 Tạm nghỉ ({cool_left}s)"
-            elif st["last_status"].startswith("HTTP 429"):
-                badge = "🔴 Rate Limit 429"
-            elif st["last_status"].startswith("HTTP 503") or st["last_status"] == "Timeout":
-                badge = "🟠 Nghẽn/Timeout"
+    used_ratio = (tot_rpd / API_RPD_LIMIT) if API_RPD_LIMIT > 0 else 0.0
+    used_pct = min(100, int(round(used_ratio * 100)))
+    primary_cooling = _MODEL_COOLDOWN.get(AI_MODEL, 0.0) > now
+
+    if not GEMINI_KEY or (not primary_probe.get("ok") and primary_probe.get("http_code") != 429):
+        color = discord.Color.red()
+        status_text = "🔴 **Đang gặp lỗi kết nối** — Bot tạm chưa gọi được AI."
+    elif primary_probe.get("http_code") == 429 or tot_rpd >= API_RPD_LIMIT:
+        color = discord.Color.red()
+        status_text = "🔴 **Đang chạm giới hạn** — Bot cần chờ hồi lượt."
+    elif used_ratio >= 0.8:
+        color = discord.Color.orange()
+        status_text = f"🟠 **Sắp chạm giới hạn hôm nay** — Đã dùng {used_pct}% hạn mức."
+    elif primary_cooling:
+        color = discord.Color.gold()
+        status_text = "🟡 **Đang hơi bận** — Bot tạm dùng model dự phòng để giữ tốc độ mượt."
+    else:
+        avg_s = (sum(recent_lats) / len(recent_lats) / 1000.0) if recent_lats else None
+        speed_note = f" (trung bình ~{avg_s:.1f} giây/câu)" if avg_s else ""
+        color = discord.Color.green()
+        status_text = f"🟢 **Ổn định** — Bot đang hoạt động bình thường{speed_note}."
+
+    if primary_cooling and active_model != AI_MODEL:
+        model_text = f"`{active_model}` *(tạm thay `{AI_MODEL}` đang bận)*"
+    else:
+        model_text = f"`{active_model}`"
+
+    # Tinh thoi gian con lai toi moc 00:00 gio VN
+    now_vn = datetime.datetime.now(_VN_TZ)
+    next_midnight = (now_vn + datetime.timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0)
+    hours_to_reset = max(0.02, (next_midnight - now_vn).total_seconds() / 3600.0)
+    reset_str = _fmt_hours_mins(hours_to_reset)
+
+    # Uoc tinh bao lau nua can han muc dua tren toc do su dung thuc te
+    remaining_rpd = max(0, API_RPD_LIMIT - tot_rpd)
+    elapsed_hours = max(0.25, (now - _BOT_STARTED_AT) / 3600.0)
+    if primary_probe.get("http_code") == 429 or remaining_rpd == 0:
+        eta_text = (
+            "Đã chạm giới hạn. Chờ khoảng **1 phút** để hồi giới hạn phút, "
+            f"hoặc chờ **{reset_str}** nữa (00:00) để làm mới hạn mức ngày."
+        )
+    elif tot_rpd == 0:
+        eta_text = (
+            f"Chưa tiêu tốn lượt nào trong phiên này — hạn mức còn rất dư dả "
+            f"(làm mới sau **{reset_str}** lúc 00:00)."
+        )
+    else:
+        rate_per_hour = tot_rpd / elapsed_hours
+        if rate_per_hour <= 0.01:
+            eta_text = f"Rất dư dả — dùng thoải mái tới hết ngày (làm mới sau **{reset_str}**)."
+        else:
+            hours_left = remaining_rpd / rate_per_hour
+            if hours_left >= hours_to_reset:
+                eta_text = (
+                    f"Dư sức chạy tới hết ngày mà **không lo cạn** "
+                    f"(còn **{remaining_rpd:,} lượt**, làm mới lúc 00:00 sau **{reset_str}**)."
+                )
             else:
-                badge = "🟢 Sẵn sàng"
+                eta_text = (
+                    f"Nếu giữ tốc độ dùng hiện tại (~{rate_per_hour:.0f} lượt/giờ), "
+                    f"dự kiến khoảng **{_fmt_hours_mins(hours_left)}** nữa sẽ cạn "
+                    f"(trước mốc làm mới 00:00 còn {reset_str})."
+                )
+    if tot_429 > 0 and remaining_rpd > 0:
+        eta_text += f"\n⚠️ Đã có `{tot_429}` lần chạm giới hạn tốc độ phút — nên giãn nhẹ nhịp hỏi nếu gọi liên tục."
 
-            lats = st["latencies_ms"]
-            lat_txt = (f"tb `{sum(lats)//len(lats)}ms` (gần nhất `{lats[-1]}ms`)"
-                       if lats else "chưa có")
-            role_tag = " *(chính)*" if m == AI_MODEL else ""
-            probe_m = next((p for p in probes if p.get("model") == m), None)
-            probe_txt = ""
-            if probe_m:
-                probe_txt = (f" · probe `200/{probe_m['latency_ms']}ms`"
-                             if probe_m.get("ok")
-                             else f" · probe `HTTP {probe_m.get('http_code')}`")
-            line = (
-                f"**`{m}`**{role_tag} — {badge}{probe_txt}\n"
-                f"• **RPM**: `{rpm}` · **TPM**: `{tpm:,}` · **RPD hôm nay**: `{rpd}` · **Tokens**: `{tpd:,}`\n"
-                f"• **OK**: `{st['ok']}` · **429**: `{st['err_429']}` · **503**: `{st['err_503']}` · **Timeout**: `{st['err_timeout']}` · **Độ trễ**: {lat_txt}"
-            )
-            if st["last_at"]:
-                line += f"\n• Lần gần nhất (`{st['last_at']}`): `{st['last_status']}`"
-            if st["rate_headers"]:
-                rh_txt = ", ".join(f"{k}={v}" for k, v in list(st["rate_headers"].items())[:4])
-                line += f"\n• Header Rate Limit: `{rh_txt}`"
-            model_lines.append(line)
+    avg_tok = (tot_tpd // max(1, tot_ok)) if tot_ok > 0 else 0
+    tok_note = f" *(~{avg_tok:,} token/lượt)*" if avg_tok > 0 else ""
 
+    embed = discord.Embed(
+        title="🤖 Tình trạng & Hạn mức Bot AI",
+        color=color,
+        timestamp=datetime.datetime.now(datetime.timezone.utc),
+    )
     embed.add_field(
-        name="📈 Lưu lượng Rate Limit thực tế (từ lúc bot chạy)",
+        name="🧠 Model & Tình trạng",
+        value=f"**Model đang dùng:** {model_text}\n**Tình trạng:** {status_text}",
+        inline=False,
+    )
+    embed.add_field(
+        name="📊 Hạn mức đã sử dụng hôm nay",
         value=(
-            f"- **RPM (60 giây qua)**: `{tot_rpm}` request/phút\n"
-            f"- **TPM (60 giây qua)**: `{tot_tpm:,}` token/phút\n"
-            f"- **RPD (hôm nay - giờ VN)**: `{tot_rpd}` request/ngày\n"
-            f"- **TPD (hôm nay)**: `{tot_tpd:,}` tokens "
-            f"(in `{tot_pt:,}` · out `{tot_ot:,}` · thinking `{tot_tt:,}`)\n"
-            f"- **Tổng lỗi phiên này**: `429`: `{tot_429}` · `503`: `{tot_503}` · `Timeout`: `{tot_to}`"
+            f"`{_progress_bar(used_ratio)}` **{used_pct}%** (`{tot_rpd:,}` / `{API_RPD_LIMIT:,}` lượt)\n"
+            f"**Token đã dùng:** `{tot_tpd:,}` token{tok_note}\n"
+            f"**Phút vừa qua:** `{tot_rpm}` / `{API_RPM_LIMIT}` lượt · `{tot_tpm:,}` / `{API_TPM_LIMIT:,}` token"
         ),
         inline=False,
     )
-
-    detail_block = "\n\n".join(model_lines)
-    if len(detail_block) > 1020:
-        detail_block = detail_block[:1015] + "..."
     embed.add_field(
-        name="🤖 Chi tiết từng Model",
-        value=detail_block or "Chưa có dữ liệu gọi API.",
+        name="⏳ Dự báo thời gian còn lại",
+        value=eta_text,
         inline=False,
     )
-
-    embed.add_field(
-        name="📌 Hạn mức gói tài khoản (Free / Paid Tier)",
-        value=(
-            "Google Gemini API không cung cấp endpoint đọc số quota gói còn lại qua code. "
-            "Xem bảng giới hạn RPM / TPM / RPD chính xác theo gói tài khoản tại: "
-            "[Google AI Studio Rate Limits](https://aistudio.google.com/rate-limit)"
-        ),
-        inline=False,
-    )
-    embed.set_footer(text="Dùng /api check_all:True để ping kiểm tra toàn bộ các model dự phòng")
     return embed
 
 
 @tree.command(
     name="api",
-    description="Xem trạng thái & chỉ số Rate Limit (RPM, TPM, RPD) của Gemini API",
+    description="Xem tóm tắt model đang dùng, tình trạng bot và hạn mức đã sử dụng",
 )
-@discord.app_commands.describe(
-    check_all="Ping kiểm tra thêm tất cả model dự phòng (mặc định chỉ ping model chính)"
-)
-async def slash_api_status(interaction: discord.Interaction, check_all: bool = False):
+async def slash_api_status(interaction: discord.Interaction):
     if interaction.guild is not None and not is_leader(interaction.user):
         await interaction.response.send_message(
             "Lệnh `/api` dành cho role quản lí / ban lãnh đạo nha!",
@@ -534,11 +538,8 @@ async def slash_api_status(interaction: discord.Interaction, check_all: bool = F
         )
         return
     await interaction.response.defer(thinking=True)
-    targets = ([AI_MODEL] + [m for m in AI_FALLBACK_MODELS if m != AI_MODEL]
-               if check_all else [AI_MODEL])
-    probes = await asyncio.to_thread(
-        lambda: [_probe_gemini_api(m) for m in targets]
-    )
+    active_model = _ordered_ai_models()[0]
+    probes = await asyncio.to_thread(lambda: [_probe_gemini_api(active_model)])
     embed = _build_api_status_embed(probes)
     await interaction.followup.send(embed=embed)
 
@@ -4733,14 +4734,12 @@ async def on_message(message):
 
     # Ho tro go nhanh !api hoac /api dang van ban cho role quan li/cap cao
     stripped_cmd = (message.content or "").strip().lower()
-    if stripped_cmd in ("/api", "!api", "/api all", "!api all") and is_leader(message.author):
+    if stripped_cmd in ("/api", "!api") and is_leader(message.author):
         try:
             async with message.channel.typing():
-                check_all = stripped_cmd.endswith("all")
-                targets = ([AI_MODEL] + [m for m in AI_FALLBACK_MODELS if m != AI_MODEL]
-                           if check_all else [AI_MODEL])
+                active_model = _ordered_ai_models()[0]
                 probes = await asyncio.to_thread(
-                    lambda: [_probe_gemini_api(m) for m in targets]
+                    lambda: [_probe_gemini_api(active_model)]
                 )
                 await message.reply(embed=_build_api_status_embed(probes))
         except discord.DiscordException as e:
