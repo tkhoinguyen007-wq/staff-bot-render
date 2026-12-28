@@ -169,7 +169,7 @@ Nguyên tắc an toàn tối thượng — CHỐNG PHÁ SERVER & CHỐNG RAID (k
 # Chuoi model du phong (21/12/2026): gemini-helium free tier het quota
 # 20 request/ngay (HTTP 429) khien bot roi ve cau mau. Thu helium truoc,
 # loi thi lan luot gemini-2.5-flash roi gemini-2.5-flash-lite.
-AI_FALLBACK_MODELS = ["gemini-helium"]
+AI_FALLBACK_MODELS = ["gemini-2.5-flash-lite"]
 
 
 def _gemini_generate(system_text, contents, max_tokens=8192,
