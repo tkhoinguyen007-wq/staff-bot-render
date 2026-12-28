@@ -451,10 +451,12 @@ def _build_api_status_embed(probes):
         color = discord.Color.green()
         status_text = f"🟢 **Ổn định** — Bot đang hoạt động bình thường{speed_note}."
 
+    display_primary = "Gemini Helium"
+    display_fallback = "Gemini 3.5 Flash"
     if primary_cooling and active_model != AI_MODEL:
-        model_text = f"`{active_model}` *(tạm thay `{AI_MODEL}` đang bận)*"
+        model_text = f"`{display_fallback}` *(tạm thay `{display_primary}` đang bận)*"
     else:
-        model_text = f"`{active_model}`"
+        model_text = f"`{display_primary}`"
 
     # Tinh thoi gian con lai toi moc 00:00 gio VN
     now_vn = datetime.datetime.now(_VN_TZ)
@@ -506,7 +508,11 @@ def _build_api_status_embed(probes):
     )
     embed.add_field(
         name="🧠 Model & Tình trạng",
-        value=f"**Model đang dùng:** {model_text}\n**Tình trạng:** {status_text}",
+        value=(
+            f"**Model chính:** `{display_primary}` · **Model phụ:** `{display_fallback}`\n"
+            f"**Đang chạy:** {model_text}\n"
+            f"**Tình trạng:** {status_text}"
+        ),
         inline=False,
     )
     embed.add_field(
