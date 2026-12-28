@@ -76,18 +76,35 @@ def serve_health():
 intents = discord.Intents.default()
 intents.message_content = True
 client = discord.Client(intents=intents)
+tree = discord.app_commands.CommandTree(client)
 
 
 _scheduler_started = False
+_commands_synced = False
+_BOT_STARTED_AT = time.time()
 
 
 @client.event
 async def on_ready():
-    global _scheduler_started
+    global _scheduler_started, _commands_synced
     print(f"STAFF BOT online: {client.user} ({client.user.id}), AI key: {bool(GEMINI_KEY)}, model: {AI_MODEL}, fallback: {AI_FALLBACK_MODELS}", flush=True)
     if not _scheduler_started:
         _scheduler_started = True
         asyncio.create_task(_mechanism_scheduler_loop())
+    if not _commands_synced:
+        _commands_synced = True
+        for gid in GUILD_DATA_KEY:
+            try:
+                g_obj = discord.Object(id=gid)
+                tree.copy_global_to(guild=g_obj)
+                synced = await tree.sync(guild=g_obj)
+                print(f"Synced {len(synced)} slash commands to guild {gid}", flush=True)
+            except Exception as e:
+                print(f"Loi sync slash command guild {gid}: {type(e).__name__}: {e}", flush=True)
+        try:
+            await tree.sync()
+        except Exception as e:
+            print(f"Loi sync global slash command: {type(e).__name__}: {e}", flush=True)
     await client.change_presence(
         status=discord.Status.online,
         activity=discord.Activity(
@@ -197,6 +214,335 @@ def _model_timeout(model):
     return AI_FALLBACK_TIMEOUT if "flash-lite" in model else AI_PRIMARY_TIMEOUT
 
 
+# =====================================================================
+# THEO DOI CHI SO RATE LIMIT & HIEU NANG GEMINI API (cho lenh /api)
+# =====================================================================
+_API_STATS = {}  # model -> stats dict
+_API_STATS_LOCK = threading.Lock()
+
+
+def _vn_today_str():
+    return datetime.datetime.now(
+        datetime.timezone(datetime.timedelta(hours=7))
+    ).strftime("%Y-%m-%d")
+
+
+def _vn_clock_str():
+    return datetime.datetime.now(
+        datetime.timezone(datetime.timedelta(hours=7))
+    ).strftime("%H:%M:%S")
+
+
+def _extract_rate_headers(headers):
+    if not headers:
+        return {}
+    out = {}
+    try:
+        items = headers.items()
+    except Exception:
+        return {}
+    for k, v in items:
+        kl = str(k).lower()
+        if "ratelimit" in kl or kl == "retry-after":
+            out[str(k)] = str(v)
+    return out
+
+
+def _get_model_stat(model):
+    today = _vn_today_str()
+    st = _API_STATS.get(model)
+    if st is None:
+        st = {
+            "day": today,
+            "req_ts": [],
+            "tok_events": [],
+            "rpd": 0,
+            "tpd": 0,
+            "prompt_tokens": 0,
+            "output_tokens": 0,
+            "thought_tokens": 0,
+            "ok": 0,
+            "err_429": 0,
+            "err_503": 0,
+            "err_timeout": 0,
+            "err_other": 0,
+            "latencies_ms": [],
+            "last_status": "Chưa gọi",
+            "last_error": "",
+            "last_at": "",
+            "rate_headers": {},
+        }
+        _API_STATS[model] = st
+    elif st["day"] != today:
+        st["day"] = today
+        st["rpd"] = 0
+        st["tpd"] = 0
+        st["prompt_tokens"] = 0
+        st["output_tokens"] = 0
+        st["thought_tokens"] = 0
+    return st
+
+
+def _record_api_call(model, ok, latency_ms, http_code=200, usage=None,
+                     error_text="", rate_headers=None, is_timeout=False):
+    now = time.time()
+    with _API_STATS_LOCK:
+        st = _get_model_stat(model)
+        st["req_ts"] = [t for t in st["req_ts"] if now - t < 60.0]
+        st["req_ts"].append(now)
+        st["rpd"] += 1
+        st["last_at"] = _vn_clock_str()
+        if latency_ms is not None:
+            st["latencies_ms"].append(int(latency_ms))
+            if len(st["latencies_ms"]) > 20:
+                st["latencies_ms"] = st["latencies_ms"][-20:]
+        if rate_headers:
+            st["rate_headers"] = dict(rate_headers)
+        if ok:
+            st["ok"] += 1
+            st["last_status"] = f"OK ({int(latency_ms)}ms)"
+            usage = usage or {}
+            pt = int(usage.get("promptTokenCount") or 0)
+            ot = int(usage.get("candidatesTokenCount") or 0)
+            tt = int(usage.get("thoughtsTokenCount") or 0)
+            total = int(usage.get("totalTokenCount") or (pt + ot + tt))
+            st["prompt_tokens"] += pt
+            st["output_tokens"] += ot
+            st["thought_tokens"] += tt
+            st["tpd"] += total
+            st["tok_events"] = [(t, n) for t, n in st["tok_events"] if now - t < 60.0]
+            if total > 0:
+                st["tok_events"].append((now, total))
+        else:
+            if is_timeout:
+                st["err_timeout"] += 1
+                st["last_status"] = "Timeout"
+            elif http_code == 429:
+                st["err_429"] += 1
+                st["last_status"] = "HTTP 429 (Rate Limit)"
+            elif http_code == 503:
+                st["err_503"] += 1
+                st["last_status"] = "HTTP 503 (Quá tải)"
+            else:
+                st["err_other"] += 1
+                st["last_status"] = f"HTTP {http_code}" if http_code else "Lỗi"
+            st["last_error"] = (error_text or "")[:180]
+
+
+def _probe_gemini_api(model):
+    """Ping metadata model (khong ton token sinh van ban) de kiem tra key & gioi han token."""
+    if not GEMINI_KEY:
+        return {"model": model, "ok": False, "http_code": 0, "latency_ms": 0,
+                "error": "Chưa cấu hình GEMINI_API_KEY"}
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}"
+    req = urllib.request.Request(url, method="GET")
+    req.add_header("x-goog-api-key", GEMINI_KEY)
+    t0 = time.monotonic()
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            ms = int((time.monotonic() - t0) * 1000)
+            data = json.loads(resp.read().decode("utf-8"))
+            rh = _extract_rate_headers(resp.headers)
+        return {
+            "model": model,
+            "ok": True,
+            "http_code": 200,
+            "latency_ms": ms,
+            "display_name": data.get("displayName") or model,
+            "input_limit": data.get("inputTokenLimit"),
+            "output_limit": data.get("outputTokenLimit"),
+            "rate_headers": rh,
+        }
+    except urllib.error.HTTPError as e:
+        ms = int((time.monotonic() - t0) * 1000)
+        body = e.read().decode("utf-8", "replace")[:200]
+        return {
+            "model": model,
+            "ok": False,
+            "http_code": e.code,
+            "latency_ms": ms,
+            "error": body,
+            "rate_headers": _extract_rate_headers(e.headers),
+        }
+    except Exception as e:
+        ms = int((time.monotonic() - t0) * 1000)
+        return {
+            "model": model,
+            "ok": False,
+            "http_code": 0,
+            "latency_ms": ms,
+            "error": f"{type(e).__name__}: {e}",
+        }
+
+
+def _fmt_uptime(seconds):
+    s = max(0, int(seconds))
+    h, rem = divmod(s, 3600)
+    m, sec = divmod(rem, 60)
+    if h >= 24:
+        d, h = divmod(h, 24)
+        return f"{d}d {h}h {m}m"
+    return f"{h}h {m}m {sec}s"
+
+
+def _build_api_status_embed(probes):
+    """Tao Discord Embed chi tiet ve Rate Limit (RPM/TPM/RPD) & trang thai Gemini API."""
+    now = time.time()
+    all_models = [AI_MODEL] + [m for m in AI_FALLBACK_MODELS if m != AI_MODEL]
+    primary_probe = probes[0] if probes else {"ok": False, "http_code": 0, "latency_ms": 0}
+    key_masked = (f"Đã cấu hình (`****...{GEMINI_KEY[-4:]}`)"
+                  if len(GEMINI_KEY) >= 8 else ("Đã cấu hình" if GEMINI_KEY else "Chưa cấu hình"))
+    if not GEMINI_KEY:
+        color = discord.Color.red()
+        key_state = "❌ Thiếu `GEMINI_API_KEY`"
+    elif primary_probe.get("ok"):
+        color = discord.Color.green()
+        key_state = f"✅ Hoạt động (`HTTP 200` · ping `{primary_probe['latency_ms']}ms`)"
+    elif primary_probe.get("http_code") == 429:
+        color = discord.Color.orange()
+        key_state = f"⚠️ Đang bị Rate Limit (`HTTP 429`)"
+    else:
+        color = discord.Color.red()
+        key_state = f"❌ Lỗi (`HTTP {primary_probe.get('http_code') or '?'}`)"
+
+    embed = discord.Embed(
+        title="📊 Chỉ số Rate Limit & Trạng thái Gemini API",
+        color=color,
+        timestamp=datetime.datetime.now(datetime.timezone.utc),
+    )
+
+    in_lim = primary_probe.get("input_limit")
+    out_lim = primary_probe.get("output_limit")
+    ctx_line = (f"`{in_lim:,}` input / `{out_lim:,}` output tokens"
+                if in_lim and out_lim else "Không đọc được")
+    embed.add_field(
+        name="🔑 Kết nối & Cấu hình",
+        value=(
+            f"- **API Key**: {key_masked} — {key_state}\n"
+            f"- **Model chính**: `{AI_MODEL}`\n"
+            f"- **Model phụ**: " + (", ".join(f"`{m}`" for m in AI_FALLBACK_MODELS) or "Không có") + "\n"
+            f"- **Giới hạn context**: {ctx_line}\n"
+            f"- **Timeout / Cooldown**: `{AI_PRIMARY_TIMEOUT}s` (chính) · `{AI_FALLBACK_TIMEOUT}s` (lite) · tạm nghỉ `{AI_COOLDOWN_SEC}s`\n"
+            f"- **Uptime bot**: `{_fmt_uptime(now - _BOT_STARTED_AT)}`"
+        ),
+        inline=False,
+    )
+
+    # Tong hop RPM / TPM / RPD / TPD toan bo key
+    tot_rpm = tot_tpm = tot_rpd = tot_tpd = 0
+    tot_pt = tot_ot = tot_tt = 0
+    tot_429 = tot_503 = tot_to = 0
+    model_lines = []
+    with _API_STATS_LOCK:
+        tracked = list(dict.fromkeys(all_models + list(_API_STATS.keys())))
+        for m in tracked:
+            st = _get_model_stat(m)
+            rpm = sum(1 for t in st["req_ts"] if now - t < 60.0)
+            tpm = sum(n for t, n in st["tok_events"] if now - t < 60.0)
+            rpd = st["rpd"]
+            tpd = st["tpd"]
+            tot_rpm += rpm
+            tot_tpm += tpm
+            tot_rpd += rpd
+            tot_tpd += tpd
+            tot_pt += st["prompt_tokens"]
+            tot_ot += st["output_tokens"]
+            tot_tt += st["thought_tokens"]
+            tot_429 += st["err_429"]
+            tot_503 += st["err_503"]
+            tot_to += st["err_timeout"]
+
+            cool_left = int(_MODEL_COOLDOWN.get(m, 0.0) - now)
+            if cool_left > 0:
+                badge = f"🟡 Tạm nghỉ ({cool_left}s)"
+            elif st["last_status"].startswith("HTTP 429"):
+                badge = "🔴 Rate Limit 429"
+            elif st["last_status"].startswith("HTTP 503") or st["last_status"] == "Timeout":
+                badge = "🟠 Nghẽn/Timeout"
+            else:
+                badge = "🟢 Sẵn sàng"
+
+            lats = st["latencies_ms"]
+            lat_txt = (f"tb `{sum(lats)//len(lats)}ms` (gần nhất `{lats[-1]}ms`)"
+                       if lats else "chưa có")
+            role_tag = " *(chính)*" if m == AI_MODEL else ""
+            probe_m = next((p for p in probes if p.get("model") == m), None)
+            probe_txt = ""
+            if probe_m:
+                probe_txt = (f" · probe `200/{probe_m['latency_ms']}ms`"
+                             if probe_m.get("ok")
+                             else f" · probe `HTTP {probe_m.get('http_code')}`")
+            line = (
+                f"**`{m}`**{role_tag} — {badge}{probe_txt}\n"
+                f"• **RPM**: `{rpm}` · **TPM**: `{tpm:,}` · **RPD hôm nay**: `{rpd}` · **Tokens**: `{tpd:,}`\n"
+                f"• **OK**: `{st['ok']}` · **429**: `{st['err_429']}` · **503**: `{st['err_503']}` · **Timeout**: `{st['err_timeout']}` · **Độ trễ**: {lat_txt}"
+            )
+            if st["last_at"]:
+                line += f"\n• Lần gần nhất (`{st['last_at']}`): `{st['last_status']}`"
+            if st["rate_headers"]:
+                rh_txt = ", ".join(f"{k}={v}" for k, v in list(st["rate_headers"].items())[:4])
+                line += f"\n• Header Rate Limit: `{rh_txt}`"
+            model_lines.append(line)
+
+    embed.add_field(
+        name="📈 Lưu lượng Rate Limit thực tế (từ lúc bot chạy)",
+        value=(
+            f"- **RPM (60 giây qua)**: `{tot_rpm}` request/phút\n"
+            f"- **TPM (60 giây qua)**: `{tot_tpm:,}` token/phút\n"
+            f"- **RPD (hôm nay - giờ VN)**: `{tot_rpd}` request/ngày\n"
+            f"- **TPD (hôm nay)**: `{tot_tpd:,}` tokens "
+            f"(in `{tot_pt:,}` · out `{tot_ot:,}` · thinking `{tot_tt:,}`)\n"
+            f"- **Tổng lỗi phiên này**: `429`: `{tot_429}` · `503`: `{tot_503}` · `Timeout`: `{tot_to}`"
+        ),
+        inline=False,
+    )
+
+    detail_block = "\n\n".join(model_lines)
+    if len(detail_block) > 1020:
+        detail_block = detail_block[:1015] + "..."
+    embed.add_field(
+        name="🤖 Chi tiết từng Model",
+        value=detail_block or "Chưa có dữ liệu gọi API.",
+        inline=False,
+    )
+
+    embed.add_field(
+        name="📌 Hạn mức gói tài khoản (Free / Paid Tier)",
+        value=(
+            "Google Gemini API không cung cấp endpoint đọc số quota gói còn lại qua code. "
+            "Xem bảng giới hạn RPM / TPM / RPD chính xác theo gói tài khoản tại: "
+            "[Google AI Studio Rate Limits](https://aistudio.google.com/rate-limit)"
+        ),
+        inline=False,
+    )
+    embed.set_footer(text="Dùng /api check_all:True để ping kiểm tra toàn bộ các model dự phòng")
+    return embed
+
+
+@tree.command(
+    name="api",
+    description="Xem trạng thái & chỉ số Rate Limit (RPM, TPM, RPD) của Gemini API",
+)
+@discord.app_commands.describe(
+    check_all="Ping kiểm tra thêm tất cả model dự phòng (mặc định chỉ ping model chính)"
+)
+async def slash_api_status(interaction: discord.Interaction, check_all: bool = False):
+    if interaction.guild is not None and not is_leader(interaction.user):
+        await interaction.response.send_message(
+            "Lệnh `/api` dành cho role quản lí / ban lãnh đạo nha!",
+            ephemeral=True,
+        )
+        return
+    await interaction.response.defer(thinking=True)
+    targets = ([AI_MODEL] + [m for m in AI_FALLBACK_MODELS if m != AI_MODEL]
+               if check_all else [AI_MODEL])
+    probes = await asyncio.to_thread(
+        lambda: [_probe_gemini_api(m) for m in targets]
+    )
+    embed = _build_api_status_embed(probes)
+    await interaction.followup.send(embed=embed)
+
+
 def _thinking_level_for(model, requested):
     """Giu thinkingLevel o muc LOW cho dong 3.x de phan hoi nhanh."""
     if "3." in model:
@@ -224,18 +570,29 @@ def _gemini_generate(system_text, contents, max_tokens=2048,
             data=body, method="POST")
         req.add_header("x-goog-api-key", GEMINI_KEY)
         req.add_header("Content-Type", "application/json")
+        t0 = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=_model_timeout(model)) as resp:
+                ms = (time.monotonic() - t0) * 1000
+                rh = _extract_rate_headers(resp.headers)
                 data = json.loads(resp.read().decode("utf-8"))
             _MODEL_COOLDOWN.pop(model, None)
         except urllib.error.HTTPError as e:
+            ms = (time.monotonic() - t0) * 1000
             err_txt = e.read().decode("utf-8", "replace")[:300]
+            _record_api_call(model, False, ms, http_code=e.code,
+                             error_text=err_txt,
+                             rate_headers=_extract_rate_headers(e.headers))
             print(f"Loi AI {model} HTTP {e.code}: {err_txt}", flush=True)
             if e.code in (429, 500, 502, 503, 504):
                 _mark_model_slow(model)
             last_error = e
             continue
         except Exception as e:
+            ms = (time.monotonic() - t0) * 1000
+            _record_api_call(model, False, ms, http_code=0,
+                             error_text=f"{type(e).__name__}: {e}",
+                             is_timeout=isinstance(e, TimeoutError) or "timed out" in str(e).lower())
             print(f"Loi AI {model}: {type(e).__name__}: {e}", flush=True)
             _mark_model_slow(model)
             last_error = e
@@ -245,10 +602,14 @@ def _gemini_generate(system_text, contents, max_tokens=2048,
             parts = cand.get("content", {}).get("parts", [])
             text = "".join(x.get("text", "") for x in parts).strip()
         except (KeyError, IndexError, TypeError) as e:
+            _record_api_call(model, False, ms, http_code=200,
+                             error_text=f"Phan hoi khong doc duoc: {e}")
             print(f"Loi AI {model}: phan hoi khong doc duoc {e}", flush=True)
             last_error = e
             continue
         usage = data.get("usageMetadata", {})
+        _record_api_call(model, True, ms, http_code=200, usage=usage,
+                         rate_headers=rh)
         print(f"AI xong model={model}: finish={cand.get('finishReason')}, "
               f"thinking={usage.get('thoughtsTokenCount')}, "
               f"output={usage.get('candidatesTokenCount')}", flush=True)
@@ -3133,25 +3494,41 @@ def _gemini_generate_tools(system_text, contents):
             data=body, method="POST")
         req.add_header("x-goog-api-key", GEMINI_KEY)
         req.add_header("Content-Type", "application/json")
+        t0 = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=_model_timeout(model)) as resp:
+                ms = (time.monotonic() - t0) * 1000
+                rh = _extract_rate_headers(resp.headers)
                 data = json.loads(resp.read().decode("utf-8"))
             cand = data["candidates"][0]
             content = cand.get("content") or {}
+            usage = data.get("usageMetadata", {})
             if content.get("parts"):
                 _MODEL_COOLDOWN.pop(model, None)
+                _record_api_call(model, True, ms, http_code=200, usage=usage,
+                                 rate_headers=rh)
                 print(f"Agent AI xong model={model}: "
                       f"finish={cand.get('finishReason')}", flush=True)
                 return content
+            _record_api_call(model, False, ms, http_code=200,
+                             error_text="Tra ve rong")
             last_error = RuntimeError(f"{model} tra ve rong")
         except urllib.error.HTTPError as e:
+            ms = (time.monotonic() - t0) * 1000
             err_txt = e.read().decode("utf-8", "replace")[:300]
+            _record_api_call(model, False, ms, http_code=e.code,
+                             error_text=err_txt,
+                             rate_headers=_extract_rate_headers(e.headers))
             print(f"Loi agent AI {model} HTTP {e.code}: {err_txt}",
                   flush=True)
             if e.code in (429, 500, 502, 503, 504):
                 _mark_model_slow(model)
             last_error = e
         except Exception as e:
+            ms = (time.monotonic() - t0) * 1000
+            _record_api_call(model, False, ms, http_code=0,
+                             error_text=f"{type(e).__name__}: {e}",
+                             is_timeout=isinstance(e, TimeoutError) or "timed out" in str(e).lower())
             print(f"Loi agent AI {model}: {type(e).__name__}: {e}",
                   flush=True)
             _mark_model_slow(model)
@@ -4352,6 +4729,22 @@ async def on_message(message):
         return
 
     if message.author.bot:
+        return
+
+    # Ho tro go nhanh !api hoac /api dang van ban cho role quan li/cap cao
+    stripped_cmd = (message.content or "").strip().lower()
+    if stripped_cmd in ("/api", "!api", "/api all", "!api all") and is_leader(message.author):
+        try:
+            async with message.channel.typing():
+                check_all = stripped_cmd.endswith("all")
+                targets = ([AI_MODEL] + [m for m in AI_FALLBACK_MODELS if m != AI_MODEL]
+                           if check_all else [AI_MODEL])
+                probes = await asyncio.to_thread(
+                    lambda: [_probe_gemini_api(m) for m in targets]
+                )
+                await message.reply(embed=_build_api_status_embed(probes))
+        except discord.DiscordException as e:
+            print(f"Loi lenh /api text: {e}", flush=True)
         return
 
     # Cac kenh system-ai: xem nhu dau vao lenh truc tiep cho role cap cao
