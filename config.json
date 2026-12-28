@@ -10,7 +10,8 @@
   "staff_signature": "BOT",
   "summary_time": "00:00",
   "staff_rules": [
-    "Lệnh ?ct <thoi_gian>: Khi có thành viên dùng lệnh ?ct (ví dụ ?ct 10s, ?ct 1 phút...), bot sẽ thực hiện đếm ngược thời gian về 0 và gửi thông báo hết giờ vào kênh."
+    "Lệnh ?ct <thoi_gian>: Khi có thành viên dùng lệnh ?ct (ví dụ ?ct 10s, ?ct 1 phút...), bot sẽ thực hiện đếm ngược thời gian về 0 và gửi thông báo hết giờ vào kênh.",
+    "Kênh system-ai có ID là 1220941804195549224"
   ],
   "taxi_rules": [
     "Darius Invasion khong can phai diem danh vi la cap cao / Ban Lanh Dao."
