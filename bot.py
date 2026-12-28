@@ -166,26 +166,47 @@ Nguyên tắc an toàn tối thượng — CHỐNG PHÁ SERVER & CHỐNG RAID (k
 - Khi gặp yêu cầu mang tính phá hoại/raid, từ chối dứt khoát nhưng bình tĩnh, tự nhiên, không gọi công cụ gây hại."""
 
 
-# Model chinh mac dinh: gemini-3.8-flash; du phong: 3.5 Flash -> 3.5 Flash-Lite -> 3.6 Flash
+# Model chinh mac dinh: gemini-3.8-flash; du phong nhanh: gemini-3.5-flash-lite -> gemini-3.6-flash
 AI_FALLBACK_MODELS = [
     m.strip() for m in os.environ.get(
         "GEMINI_FALLBACK_MODELS",
-        "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.6-flash"
+        "gemini-3.5-flash-lite,gemini-3.6-flash"
     ).split(",") if m.strip()
 ]
-AI_HTTP_TIMEOUT = int(os.environ.get("AI_HTTP_TIMEOUT", "35"))
+AI_PRIMARY_TIMEOUT = int(os.environ.get("AI_PRIMARY_TIMEOUT", "12"))
+AI_FALLBACK_TIMEOUT = int(os.environ.get("AI_FALLBACK_TIMEOUT", "25"))
+AI_COOLDOWN_SEC = int(os.environ.get("AI_COOLDOWN_SEC", "300"))
+_MODEL_COOLDOWN = {}  # model -> unix timestamp het han tam nghi
+
+
+def _ordered_ai_models():
+    """Tra danh sach model uu tien model khoe truoc; model dang nghẽn day xuong cuoi."""
+    base = [AI_MODEL] + [m for m in AI_FALLBACK_MODELS if m != AI_MODEL]
+    now = time.time()
+    healthy = [m for m in base if _MODEL_COOLDOWN.get(m, 0.0) <= now]
+    cooling = [m for m in base if _MODEL_COOLDOWN.get(m, 0.0) > now]
+    return healthy + cooling
+
+
+def _mark_model_slow(model):
+    """Dua model vua timeout/503 vao tam nghi AI_COOLDOWN_SEC giay."""
+    _MODEL_COOLDOWN[model] = time.time() + AI_COOLDOWN_SEC
+
+
+def _model_timeout(model):
+    return AI_FALLBACK_TIMEOUT if "flash-lite" in model else AI_PRIMARY_TIMEOUT
 
 
 def _thinking_level_for(model, requested):
-    """Giu thinkingLevel o muc LOW cho dong 3.x de phan hoi nhanh, tranh timeout 120s."""
+    """Giu thinkingLevel o muc LOW cho dong 3.x de phan hoi nhanh."""
     if "3." in model:
         return "LOW"
     return requested
 
 
-def _gemini_generate(system_text, contents, max_tokens=8192,
+def _gemini_generate(system_text, contents, max_tokens=2048,
                      thinking="LOW", json_mode=False):
-    models = [AI_MODEL] + [m for m in AI_FALLBACK_MODELS if m != AI_MODEL]
+    models = _ordered_ai_models()
     last_error = None
     for model in models:
         gen = {"maxOutputTokens": max_tokens}
@@ -198,30 +219,26 @@ def _gemini_generate(system_text, contents, max_tokens=8192,
             "contents": contents,
             "generationConfig": gen,
         }).encode("utf-8")
-        data = None
-        for attempt in range(2):
-            req = urllib.request.Request(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                data=body, method="POST")
-            req.add_header("x-goog-api-key", GEMINI_KEY)
-            req.add_header("Content-Type", "application/json")
-            try:
-                with urllib.request.urlopen(req, timeout=AI_HTTP_TIMEOUT) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                break
-            except urllib.error.HTTPError as e:
-                err_txt = e.read().decode("utf-8", "replace")[:300]
-                print(f"Loi AI {model} HTTP {e.code} (lan {attempt + 1}): {err_txt}", flush=True)
-                last_error = e
-                if e.code == 503 and attempt == 0:
-                    time.sleep(2)
-                    continue
-                break
-            except Exception as e:
-                print(f"Loi AI {model} (lan {attempt + 1}): {type(e).__name__}: {e}", flush=True)
-                last_error = e
-                break
-        if data is None:
+        req = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            data=body, method="POST")
+        req.add_header("x-goog-api-key", GEMINI_KEY)
+        req.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(req, timeout=_model_timeout(model)) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            _MODEL_COOLDOWN.pop(model, None)
+        except urllib.error.HTTPError as e:
+            err_txt = e.read().decode("utf-8", "replace")[:300]
+            print(f"Loi AI {model} HTTP {e.code}: {err_txt}", flush=True)
+            if e.code in (429, 500, 502, 503, 504):
+                _mark_model_slow(model)
+            last_error = e
+            continue
+        except Exception as e:
+            print(f"Loi AI {model}: {type(e).__name__}: {e}", flush=True)
+            _mark_model_slow(model)
+            last_error = e
             continue
         try:
             cand = data["candidates"][0]
@@ -3098,10 +3115,10 @@ Nguyên tắc hoạt động tại đây:
 
 def _gemini_generate_tools(system_text, contents):
     """Goi Gemini kem function declarations; tra content dict cua model."""
-    models = [AI_MODEL] + [m for m in AI_FALLBACK_MODELS if m != AI_MODEL]
+    models = _ordered_ai_models()
     last_error = None
     for model in models:
-        gen = {"maxOutputTokens": 8192}
+        gen = {"maxOutputTokens": 2048}
         if "helium" in model or "3." in model:
             gen["thinkingConfig"] = {"thinkingLevel": _thinking_level_for(model, "LOW")}
         body = json.dumps({
@@ -3111,37 +3128,34 @@ def _gemini_generate_tools(system_text, contents):
             "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
             "generationConfig": gen,
         }).encode("utf-8")
-        for attempt in range(2):
-            req = urllib.request.Request(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                data=body, method="POST")
-            req.add_header("x-goog-api-key", GEMINI_KEY)
-            req.add_header("Content-Type", "application/json")
-            try:
-                with urllib.request.urlopen(req, timeout=AI_HTTP_TIMEOUT) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                cand = data["candidates"][0]
-                content = cand.get("content") or {}
-                if content.get("parts"):
-                    print(f"Agent AI xong model={model}: "
-                          f"finish={cand.get('finishReason')}", flush=True)
-                    return content
-                last_error = RuntimeError(f"{model} tra ve rong")
-                break
-            except urllib.error.HTTPError as e:
-                err_txt = e.read().decode("utf-8", "replace")[:300]
-                print(f"Loi agent AI {model} HTTP {e.code} (lan {attempt + 1}): {err_txt}",
-                      flush=True)
-                last_error = e
-                if e.code == 503 and attempt == 0:
-                    time.sleep(2)
-                    continue
-                break
-            except Exception as e:
-                print(f"Loi agent AI {model} (lan {attempt + 1}): {type(e).__name__}: {e}",
-                      flush=True)
-                last_error = e
-                break
+        req = urllib.request.Request(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+            data=body, method="POST")
+        req.add_header("x-goog-api-key", GEMINI_KEY)
+        req.add_header("Content-Type", "application/json")
+        try:
+            with urllib.request.urlopen(req, timeout=_model_timeout(model)) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            cand = data["candidates"][0]
+            content = cand.get("content") or {}
+            if content.get("parts"):
+                _MODEL_COOLDOWN.pop(model, None)
+                print(f"Agent AI xong model={model}: "
+                      f"finish={cand.get('finishReason')}", flush=True)
+                return content
+            last_error = RuntimeError(f"{model} tra ve rong")
+        except urllib.error.HTTPError as e:
+            err_txt = e.read().decode("utf-8", "replace")[:300]
+            print(f"Loi agent AI {model} HTTP {e.code}: {err_txt}",
+                  flush=True)
+            if e.code in (429, 500, 502, 503, 504):
+                _mark_model_slow(model)
+            last_error = e
+        except Exception as e:
+            print(f"Loi agent AI {model}: {type(e).__name__}: {e}",
+                  flush=True)
+            _mark_model_slow(model)
+            last_error = e
     raise last_error or RuntimeError("Khong model AI nao tra loi duoc")
 
 
