@@ -166,23 +166,25 @@ Nguyên tắc an toàn tối thượng — CHỐNG PHÁ SERVER & CHỐNG RAID (k
 - Khi gặp yêu cầu mang tính phá hoại/raid, từ chối dứt khoát nhưng bình tĩnh, tự nhiên, không gọi công cụ gây hại."""
 
 
-# Model chinh mac dinh: gemini-3.8-flash; model du phong: gemini-3.5-flash-lite
+# Model chinh mac dinh: gemini-3.8-flash; du phong: 3.5 Flash -> 3.5 Flash-Lite -> 3.6 Flash
 AI_FALLBACK_MODELS = [
     m.strip() for m in os.environ.get(
-        "GEMINI_FALLBACK_MODELS", "gemini-3.5-flash-lite"
+        "GEMINI_FALLBACK_MODELS",
+        "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.6-flash"
     ).split(",") if m.strip()
 ]
+AI_HTTP_TIMEOUT = int(os.environ.get("AI_HTTP_TIMEOUT", "35"))
 
 
 def _thinking_level_for(model, requested):
-    """Chon thinkingLevel hop le cho dong Gemini 3.x / helium."""
-    if "3.8" in model and str(requested).upper() == "HIGH":
-        return "MEDIUM"
+    """Giu thinkingLevel o muc LOW cho dong 3.x de phan hoi nhanh, tranh timeout 120s."""
+    if "3." in model:
+        return "LOW"
     return requested
 
 
 def _gemini_generate(system_text, contents, max_tokens=8192,
-                     thinking="HIGH", json_mode=False):
+                     thinking="LOW", json_mode=False):
     models = [AI_MODEL] + [m for m in AI_FALLBACK_MODELS if m != AI_MODEL]
     last_error = None
     for model in models:
@@ -194,26 +196,32 @@ def _gemini_generate(system_text, contents, max_tokens=8192,
         body = json.dumps({
             "systemInstruction": {"parts": [{"text": system_text}]},
             "contents": contents,
-            # maxOutputTokens tinh ca thinking tokens: de 2000 thi thinking
-            # HIGH co the an het tran va tra ve rong/cut, bot roi ve cau mau.
             "generationConfig": gen,
         }).encode("utf-8")
-        req = urllib.request.Request(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            data=body, method="POST")
-        req.add_header("x-goog-api-key", GEMINI_KEY)
-        req.add_header("Content-Type", "application/json")
-        try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-        except urllib.error.HTTPError as e:
-            print(f"Loi AI {model} HTTP {e.code}: "
-                  f"{e.read().decode('utf-8', 'replace')[:300]}", flush=True)
-            last_error = e
-            continue
-        except Exception as e:
-            print(f"Loi AI {model}: {type(e).__name__}: {e}", flush=True)
-            last_error = e
+        data = None
+        for attempt in range(2):
+            req = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                data=body, method="POST")
+            req.add_header("x-goog-api-key", GEMINI_KEY)
+            req.add_header("Content-Type", "application/json")
+            try:
+                with urllib.request.urlopen(req, timeout=AI_HTTP_TIMEOUT) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                break
+            except urllib.error.HTTPError as e:
+                err_txt = e.read().decode("utf-8", "replace")[:300]
+                print(f"Loi AI {model} HTTP {e.code} (lan {attempt + 1}): {err_txt}", flush=True)
+                last_error = e
+                if e.code == 503 and attempt == 0:
+                    time.sleep(2)
+                    continue
+                break
+            except Exception as e:
+                print(f"Loi AI {model} (lan {attempt + 1}): {type(e).__name__}: {e}", flush=True)
+                last_error = e
+                break
+        if data is None:
             continue
         try:
             cand = data["candidates"][0]
@@ -3095,7 +3103,7 @@ def _gemini_generate_tools(system_text, contents):
     for model in models:
         gen = {"maxOutputTokens": 8192}
         if "helium" in model or "3." in model:
-            gen["thinkingConfig"] = {"thinkingLevel": _thinking_level_for(model, "HIGH")}
+            gen["thinkingConfig"] = {"thinkingLevel": _thinking_level_for(model, "LOW")}
         body = json.dumps({
             "systemInstruction": {"parts": [{"text": system_text}]},
             "contents": contents,
@@ -3103,30 +3111,37 @@ def _gemini_generate_tools(system_text, contents):
             "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
             "generationConfig": gen,
         }).encode("utf-8")
-        req = urllib.request.Request(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            data=body, method="POST")
-        req.add_header("x-goog-api-key", GEMINI_KEY)
-        req.add_header("Content-Type", "application/json")
-        try:
-            with urllib.request.urlopen(req, timeout=120) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            cand = data["candidates"][0]
-            content = cand.get("content") or {}
-            if content.get("parts"):
-                print(f"Agent AI xong model={model}: "
-                      f"finish={cand.get('finishReason')}", flush=True)
-                return content
-            last_error = RuntimeError(f"{model} tra ve rong")
-        except urllib.error.HTTPError as e:
-            print(f"Loi agent AI {model} HTTP {e.code}: "
-                  f"{e.read().decode('utf-8', 'replace')[:300]}",
-                  flush=True)
-            last_error = e
-        except Exception as e:
-            print(f"Loi agent AI {model}: {type(e).__name__}: {e}",
-                  flush=True)
-            last_error = e
+        for attempt in range(2):
+            req = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                data=body, method="POST")
+            req.add_header("x-goog-api-key", GEMINI_KEY)
+            req.add_header("Content-Type", "application/json")
+            try:
+                with urllib.request.urlopen(req, timeout=AI_HTTP_TIMEOUT) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                cand = data["candidates"][0]
+                content = cand.get("content") or {}
+                if content.get("parts"):
+                    print(f"Agent AI xong model={model}: "
+                          f"finish={cand.get('finishReason')}", flush=True)
+                    return content
+                last_error = RuntimeError(f"{model} tra ve rong")
+                break
+            except urllib.error.HTTPError as e:
+                err_txt = e.read().decode("utf-8", "replace")[:300]
+                print(f"Loi agent AI {model} HTTP {e.code} (lan {attempt + 1}): {err_txt}",
+                      flush=True)
+                last_error = e
+                if e.code == 503 and attempt == 0:
+                    time.sleep(2)
+                    continue
+                break
+            except Exception as e:
+                print(f"Loi agent AI {model} (lan {attempt + 1}): {type(e).__name__}: {e}",
+                      flush=True)
+                last_error = e
+                break
     raise last_error or RuntimeError("Khong model AI nao tra loi duoc")
 
 
@@ -4339,6 +4354,9 @@ async def on_message(message):
         if tags_gta_only and not replied_to_bot:
             return
         server_key = SYSTEM_AI_CHANNELS[message.channel.id]
+        print(f"Nhan lenh system-ai #{getattr(message.channel, 'name', '')} "
+              f"tu {message.author.display_name}: {message.content[:120]}",
+              flush=True)
         try:
             # Chan ngay lap tuc moi yeu cau pha server / raid / nuke / tat bao ve
             if _is_malicious_raid_request(message.content):
@@ -4406,6 +4424,9 @@ async def on_message(message):
             return
         server_key = GUILD_DATA_KEY.get(
             message.guild.id if message.guild else None)
+        print(f"Nhan lenh quan li #{getattr(message.channel, 'name', '')} "
+              f"tu {message.author.display_name}: {message.content[:120]}",
+              flush=True)
         if server_key:
             reply, agent_tool_ok = await _agent_reply(
                 message, server_key,
@@ -4432,6 +4453,10 @@ async def on_message(message):
             if direct:
                 await message.reply(direct)
                 return
+            await message.reply(
+                "Hic nãy server AI bên Google đang hơi nghẽn nhẹ nên em chưa "
+                "kịp phản hồi — anh/chị nhắn lại giúp em phát nữa nha!")
+            return
         reply = await ai_reply(message)
         await message.reply(reply or (
             "Ok mình nắm rồi nha, hiện AI bên mình đang hơi bận nên bạn "
