@@ -46,6 +46,7 @@ BOARD_CHANNELS = {
     "fdsa": []}
 BAN_LANH_DAO_ROLE_ID = 1581241128244478073      # role Ban Lanh Dao (TAXI)
 FDSA_MANAGER_ROLE_ID = 1587520238147338240      # role Manager (FDSA)
+FDSA_BAN_LANH_DAO_ROLE_ID = 1455747900641382614  # Ban Lanh Dao Benh Vien (FDSA)
 FDSA_SYSTEM_AI_NAMES = ("chat he thong", "system ai")
 if os.environ.get("FDSA_SYSTEM_AI_ID", "").strip().isdigit():
     SYSTEM_AI_CHANNELS[int(os.environ["FDSA_SYSTEM_AI_ID"].strip())] = "fdsa"
@@ -242,7 +243,7 @@ Ranh giới giữa các server:
 - Tuyệt đối không nhắc tên Bo trong bất kỳ câu trả lời nào.
 
 Nghiệp vụ cốt lõi:
-- Điểm danh, tổng kết KPI và hỗ trợ quản trị theo đúng quy tắc riêng của từng server: STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support cần đậu thi thăng chức), TAXI COMPANY (điểm danh 2 ảnh, kiểm tra ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên cập nhật bằng sửa tin cũ), và FDSA (kênh `chat hệ thống` đóng vai trò system-ai, người có role Manager được toàn quyền điều chỉnh trực tiếp thông tin, nhân sự, quản trị Discord và cơ chế hoạt động ngay tại chỗ). Các thông số mặc định này có thể thay đổi bất cứ lúc nào theo chỉ đạo mới của role quản lí/cấp cao.
+- Điểm danh, tổng kết KPI và hỗ trợ quản trị theo đúng quy tắc riêng của từng server: STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support cần đậu thi thăng chức), TAXI COMPANY (điểm danh 2 ảnh, kiểm tra ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên cập nhật bằng sửa tin cũ), và FDSA (điểm danh 2 ảnh check ngày góc phải trước, đủ fdsa_min_minutes phút mặc định 45 tính có làm việc +1 KPI, rank từ fdsa_max_rank_exclusive mặc định 6 trở lên không điểm danh, rank None=0, nghỉ phép được duyệt mới tính vắng có phép, sai sót/chưa đủ phút ghi chú cạnh tên, vắng không phép báo vào system-ai; người có role Ban Lãnh Đạo Bệnh Viện/Manager hoặc admin/manage_guild toàn quyền thông tin+cơ chế riêng FDSA trong system-ai). STAFF giới hạn nghỉ có phép warn_leave_limit_staff mặc định 12 buổi/tháng, nghỉ không phép đếm riêng báo system-ai; TAXI/FDSA/STAFF đều báo Không làm việc vào system-ai của riêng server đó. Code tổng kết 00:00 nằm ở thư mục summary/ trong repo (daily_summary.py, taxi_summary.py, fdsa_summary.py, warn_leave.py) và cơ chế chỉnh được ghi vào config.json để lượt 00:00 áp dụng. Các thông số mặc định này có thể thay đổi bất cứ lúc nào theo chỉ đạo mới của role quản lí/cấp cao.
 
 Quyền hạn chỉnh sửa & thêm cơ chế hoạt động:
 - Người có role quản lí / role cấp cao (Quản lí, Manager, Ban Lãnh Đạo, Admin, Owner...) có toàn quyền **chỉnh sửa cơ chế hiện có** VÀ **thêm cơ chế hoạt động mới** cho bot (cả trong kênh system-ai lẫn khi tag bot ở kênh khác) mà KHÔNG cần hỏi ý kiến Khôi hay từ chối vòng vo.
@@ -774,7 +775,7 @@ def is_manager(member):
     if member.guild and member.guild.owner_id == member.id:
         return True
     for role in member.roles:
-        if role.id in (BAN_LANH_DAO_ROLE_ID, FDSA_MANAGER_ROLE_ID):
+        if role.id in (BAN_LANH_DAO_ROLE_ID, FDSA_MANAGER_ROLE_ID, FDSA_BAN_LANH_DAO_ROLE_ID):
             return True
         p = role.permissions
         if p.administrator or p.manage_guild or p.manage_roles or p.manage_channels:
@@ -815,7 +816,7 @@ def is_leader(member):
     if not isinstance(member, discord.Member):
         return False
     for role in member.roles:
-        if role.id in (BAN_LANH_DAO_ROLE_ID, FDSA_MANAGER_ROLE_ID):
+        if role.id in (BAN_LANH_DAO_ROLE_ID, FDSA_MANAGER_ROLE_ID, FDSA_BAN_LANH_DAO_ROLE_ID):
             return True
         p = role.permissions
         if p.manage_roles or p.manage_channels or p.ban_members:
@@ -1327,7 +1328,9 @@ DEFAULT_MECHANISM_CONFIG = {
                          "advisors": 10},
     "taxi_min_minutes": 35,
     "taxi_signature": "BOT TAXI",
-    "fdsa_min_minutes": 35,
+    "fdsa_min_minutes": 45,
+    "fdsa_max_rank_exclusive": 6,
+    "warn_leave_limit_staff": 12,
     "fdsa_signature": "BOT FDSA",
     "staff_signature": "BOT",
     "summary_time": "00:00",
@@ -1355,6 +1358,8 @@ MECHANISM_LABELS = {
     "taxi_min_minutes": "Phút điểm danh tối thiểu TAXI",
     "taxi_signature": "Chữ ký bảng TAXI",
     "fdsa_min_minutes": "Phút điểm danh tối thiểu FDSA",
+    "fdsa_max_rank_exclusive": "Rank FDSA bị loại điểm danh từ rank này",
+    "warn_leave_limit_staff": "Giới hạn nghỉ có phép STAFF (buổi/tháng)",
     "fdsa_signature": "Chữ ký bảng FDSA",
     "staff_signature": "Chữ ký bảng STAFF",
     "summary_time": "Giờ tổng kết",
@@ -1433,6 +1438,7 @@ def _config_context(server_key):
         view = {
             "staff_thresholds": cfg.get("staff_thresholds"),
             "staff_signature": cfg.get("staff_signature"),
+            "warn_leave_limit_staff": cfg.get("warn_leave_limit_staff"),
             "summary_time": cfg.get("summary_time"),
         }
     elif server_key == "taxi":
@@ -1445,6 +1451,7 @@ def _config_context(server_key):
         view = {
             "fdsa_min_minutes": cfg.get("fdsa_min_minutes"),
             "fdsa_signature": cfg.get("fdsa_signature"),
+            "fdsa_max_rank_exclusive": cfg.get("fdsa_max_rank_exclusive"),
             "summary_time": cfg.get("summary_time"),
         }
     rules = cfg.get(f"{server_key}_rules") or []
@@ -1827,7 +1834,15 @@ def _validate_mechanism_change(key, value):
             value = int(value)
         except (TypeError, ValueError):
             return None
-        return value if 1 <= value <= 1440 else None
+        return value if 1 <= value <= 600 else None
+    if key == "fdsa_max_rank_exclusive":
+        try: value = int(value)
+        except (TypeError, ValueError): return None
+        return value if 1 <= value <= 20 else None
+    if key == "warn_leave_limit_staff":
+        try: value = int(value)
+        except (TypeError, ValueError): return None
+        return value if 0 <= value <= 31 else None
     if key in ("taxi_signature", "staff_signature", "fdsa_signature"):
         value = str(value or "").strip(" \"'“”").rstrip(".")
         if not value or len(value) > 50 or "\n" in value:
@@ -1912,6 +1927,12 @@ def _parse_mechanism_command(server_key, content):
                 add(f"{server_key}_min_minutes", m.group(1))
                 break
 
+    if server_key == "fdsa":
+        m = re.search(r"rank[^0-9]{0,30}?(?:tu|>=|tro len|loai)[^0-9]{0,15}?(\d{1,2})", norm) or re.search(r"(?:doi|chinh|sua)[^.]{0,30}?rank[^0-9]{0,20}?(\d{1,2})", norm)
+        if m: add("fdsa_max_rank_exclusive", m.group(1))
+    if server_key == "staff":
+        m = re.search(r"(?:nghi co phep|nghi phep)[^0-9]{0,40}?(\d{1,2})\s*(?:buoi|ngay)", norm)
+        if m and re.search(r"doi|chinh|sua|gioi han|toi da", norm): add("warn_leave_limit_staff", m.group(1))
     # Nguong KPI STAFF tung nhom, ho tro nhieu nhom mot tin:
     # "nguong Helper IS 8, Helper 10, Support 9", "doi nguong KPI
     # Helper thanh 10".
@@ -1950,11 +1971,11 @@ def _extract_mechanism_gemini(server_key, content):
         return None
     allowed = (["taxi_min_minutes", "taxi_signature", "summary_time"]
                if server_key == "taxi" else
-               ["fdsa_min_minutes", "fdsa_signature", "summary_time"]
+               ["fdsa_min_minutes", "fdsa_max_rank_exclusive", "fdsa_signature", "summary_time"]
                if server_key == "fdsa" else
                ["staff_thresholds.helper_is", "staff_thresholds.helper",
                 "staff_thresholds.support", "staff_thresholds.advisors",
-                "staff_signature", "summary_time"])
+                "staff_signature", "warn_leave_limit_staff", "summary_time"])
     prompt = (
         "Bạn trích xuất lệnh ĐỔI CƠ CHẾ TỔNG KẾT từ tin nhắn của lãnh đạo.\n"
         f"Khóa hợp lệ: {', '.join(allowed)}.\n"
@@ -2800,7 +2821,7 @@ def _is_protected_role(role):
         return False
     if getattr(role, "is_default", lambda: False)() or getattr(role, "managed", False):
         return True
-    if getattr(role, "id", None) in (BAN_LANH_DAO_ROLE_ID, FDSA_MANAGER_ROLE_ID):
+    if getattr(role, "id", None) in (BAN_LANH_DAO_ROLE_ID, FDSA_MANAGER_ROLE_ID, FDSA_BAN_LANH_DAO_ROLE_ID):
         return True
     p = getattr(role, "permissions", None)
     if p and (p.administrator or p.manage_guild or p.manage_roles

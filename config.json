@@ -50,5 +50,7 @@
   ],
   "taxi_mechanisms": [],
   "fdsa_mechanisms": [],
-  "custom_params": {}
+  "custom_params": {},
+  "fdsa_max_rank_exclusive": 6,
+  "warn_leave_limit_staff": 12
 }
