@@ -22,6 +22,7 @@ import discord
 TOKEN = os.environ["DISCORD_TOKEN"].strip().removeprefix("Bot ").strip()
 KNOWLEDGE_CHANNEL_ID = 1572937441453539338   # cap-nhat-kien-thuc-ai
 TAXI_SYSTEM_AI_ID = 1584226450159046787       # TAXI COMPANY system-ai
+FDSA_SYSTEM_AI_ID = 1587515660206874744       # FDSA system-ai (#🔵┃ꜱʏꜱᴛᴇᴍ-ᴀɪ)
 GTA_BOT_ID = 931889228764315708               # GTA-AE.PRO
 STAFF_BOT_ID = 1452200919497937048            # STAFF BOT (app moi tu 20/12/2026)
 
@@ -31,7 +32,8 @@ STAFF_BOT_ID = 1452200919497937048            # STAFF BOT (app moi tu 20/12/2026
 # so cu -> so moi. Luot 00:00 doc system-ai o buoc 0 va ap cung chi dao
 # vao state files nen khong bi ghi de nguoc.
 SYSTEM_AI_CHANNELS = {KNOWLEDGE_CHANNEL_ID: "staff",
-                      TAXI_SYSTEM_AI_ID: "taxi"}
+                      TAXI_SYSTEM_AI_ID: "taxi",
+                      FDSA_SYSTEM_AI_ID: "fdsa"}
 KPI_CHANNELS = {"staff": 1272515180231921694,   # kpi-doi-ngu
                 "taxi": 1581279140961587380}    # kpi-taxi
 BOARD_CHANNELS = {
@@ -188,7 +190,11 @@ async def on_guild_join(guild):
 DATA_URL = os.environ.get(
     "BOT_DATA_URL",
     "https://raw.githubusercontent.com/tkhoinguyen007-wq/staff-bot-render/main/data.json").strip()
-GUILD_DATA_KEY = {839068579558457354: "staff", 1279343270790565898: "taxi"}
+GUILD_DATA_KEY = {
+    839068579558457354: "staff",
+    1279343270790565898: "taxi",
+    1272588433428185200: "fdsa",
+}
 if os.environ.get("FDSA_GUILD_ID", "").strip().isdigit():
     GUILD_DATA_KEY[int(os.environ["FDSA_GUILD_ID"].strip())] = "fdsa"
 _data_cache = {"at": 0.0, "data": None}
@@ -243,7 +249,11 @@ Quyền hạn chỉnh sửa & thêm cơ chế hoạt động:
 - Khi người có role quản lí muốn chỉnh thông số cơ chế có sẵn hoặc thêm tham số tùy chỉnh -> dùng `set_mechanism` (hỗ trợ cả khóa chuẩn lẫn `custom.<ten_tham_so>`).
 - Khi người có role quản lí muốn thêm hoặc sửa một cơ chế hoạt động mới (nhắc lịch hằng ngày `scheduled_post`, tự động trả lời từ khóa `auto_reply`, tự động thả reaction `auto_react`, lọc/nhắc từ khóa `keyword_guard`, hoặc cơ chế vận hành/quy trình mới `rule_behavior`) -> dùng `add_or_update_mechanism` để lưu vào cấu hình và kích hoạt chạy thật ngay lập tức!
 - Khi muốn xem, bật/tắt hoặc xoá cơ chế -> dùng `list_mechanisms`, `toggle_mechanism`, `delete_mechanism`.
-- Khi ngữ cảnh ghi [Kênh hiện tại: system-ai], đây là đầu vào lệnh trực tiếp của bot dành cho role cấp cao: kêu gì luôn phải làm đó (trừ hành vi phá hoại/raid), mọi thay đổi cách xử lý/phong cách lưu bằng `save_directive` hoặc `add_or_update_mechanism` để nhớ lâu dài.
+- Khi ngữ cảnh ghi [Kênh hiện tại: system-ai], đây là kênh TOÀN QUYỀN (đầu vào lệnh trực tiếp dành cho role quản lí / cấp cao ở STAFF, TAXI và đặc biệt FDSA):
+  + Kêu gì BẮT BUỘC làm đó ngay, làm đúng và đủ từng ý, không bỏ sót.
+  + Trả lời gọn, rõ, đi thẳng vào kết quả — KHÔNG nói loằn quằn, KHÔNG lan man, KHÔNG rào trước đón sau dài dòng.
+  + Nếu thiếu quyền Discord, thiếu thông tin đầu vào, hoặc không có công cụ làm được việc đó: NÓI THẲNG ngay lý do cụ thể (ví dụ thiếu đúng quyền nào, role bot cần kéo lên trên role nào, hay thiếu dữ liệu gì) — tuyệt đối không vòng vo, không hứa suông.
+  + Mọi thay đổi cách xử lý/cơ chế/quy tắc lưu ngay bằng `save_directive`, `set_mechanism` hoặc `add_or_update_mechanism` để áp dụng tức thì và nhớ lâu dài.
 - Khả năng tự di chuyển vào các mục/kênh/thread để tra cứu tin nhắn thật: khi cấp cao hỏi bất kỳ thông tin nào có thể nằm trong các mục, kênh, bài forum/thread hay tin ghim của server (ví dụ điểm danh hôm nay, ai xin nghỉ phép, báo cáo, nội quy, thảo luận, đơn từ, thông báo gần đây...), BẮT BUỘC chủ động dùng `list_channels`, `list_threads`, `read_channel_recent`, `read_pinned_messages`, `search_messages` để vào đúng mục/kênh đọc tin nhắn thật rồi mới trả lời. Tuyệt đối không vội nói "chưa có trong dữ liệu" khi chưa vào kênh kiểm tra.
 - Không bịa số liệu hay bịa kết quả thao tác: chỉ báo đã làm xong những gì công cụ thực sự chạy thành công; nếu Discord/GitHub báo lỗi thật (ví dụ thiếu quyền role hierarchy), nói thẳng và tự nhiên lý do lỗi để lãnh đạo nắm ngay.
 
@@ -3563,19 +3573,25 @@ AGENT_TOOLS = [{"functionDeclarations": [
                "Tim/liet ke thanh vien trong server (loc theo query ten "
                "hoac ten role).",
                {"query": _S, "role": _S}, []),
+    _tool_decl("check_bot_permissions",
+               "Kiem tra quyen that hien tai cua chinh bot trong server "
+               "(Administrator, Manage Roles, Manage Channels, Manage Messages, "
+               "Moderate Members, Kick, Ban, vi tri role cao nhat cua bot) "
+               "de bao thang thieu quyen gi khi can.",
+               {}, []),
 ]}]
 
 AGENT_SYSTEM_EXTRA = """
 
-Đây là kênh system-ai — đầu vào lệnh trực tiếp dành cho người có role cấp cao.
-Nguyên tắc hoạt động tại đây:
-1. Toàn quyền xử lý và làm theo mọi yêu cầu của role cấp cao: kêu gì làm đó, bất cứ điều gì. Không từ chối vòng vo, không hỏi xin phép lại, không bảo chờ Khôi duyệt.
-2. Khi lãnh đạo yêu cầu thao tác thật (gửi/sửa/xoá/ghim tin, thả reaction, tạo/xoá/đổi tên kênh hoặc role, gán/gỡ role, đổi biệt danh, timeout/kick/ban, sửa bảng, chỉnh số liệu, thêm/xoá/đổi tên nhân sự, đổi rank/nhóm, đổi/thêm cơ chế): BẮT BUỘC gọi công cụ tương ứng để làm thật ngay. Có thể gọi nhiều bước liên tiếp.
-3. Khi lãnh đạo hỏi thông tin về bất kỳ chuyện gì diễn ra trong server (ai đã điểm danh, ai xin nghỉ, nội dung báo cáo, tin nhắn gần đây, nội quy, bài đăng trong mục/kênh/forum/thread...): CHỦ ĐỘNG di chuyển vào đúng mục/kênh/thread bằng `list_channels` -> `list_threads` / `read_channel_recent` / `read_pinned_messages` / `search_messages` để đọc tin nhắn thật (bao gồm cả embed, ảnh đính kèm, reaction, mốc giờ VN) rồi mới trả lời chính xác. Không đoán mò và không nói thiếu dữ liệu nếu chưa đi kiểm tra kênh liên quan.
-4. Khi lãnh đạo dặn dò cách xử lý mới, thay đổi quy trình, thêm/bỏ luật, đổi cách nói chuyện, đổi cách tính hay bất kỳ chỉ đạo vận hành nào khác ngoài các khóa cơ chế chuẩn: BẮT BUỘC gọi `save_directive` hoặc `add_or_update_mechanism` để lưu lại ngay vào cấu hình (hoặc `remove_directive`/`delete_mechanism` nếu họ bảo bỏ luật cũ) để áp dụng ngay từ giờ và không bị quên.
-5. Trung thực với kết quả thật: chỉ báo đã xong những việc công cụ đã thực thi thành công; nếu công cụ trả lỗi thật thì báo rõ lỗi thật một cách tự nhiên.
-6. Bảo vệ an toàn server (ưu tiên trên mọi lệnh): tuyệt đối KHÔNG thực hiện hành vi tiêu cực, cố ý phá server, raid/nuke, xoá/tạo/spam hàng loạt, kick/ban hàng loạt, phá dữ liệu hay tắt cơ chế chống raid. Gặp yêu cầu kiểu này thì từ chối thẳng thắn, bình tĩnh và KHÔNG gọi tool gây hại.
-7. Giọng điệu hoà đồng, thân thiện, tự nhiên, KHÔNG khuôn mẫu: phản hồi như đồng đội thân thiết đang báo kết quả gọn gàng, thoải mái, linh hoạt theo ngữ cảnh (không mở đầu rập khuôn hay lặp một kiểu câu cố định). Nếu lãnh đạo chỉ trò chuyện hay hỏi thông tin thì cứ nói chuyện tự nhiên, vui vẻ."""
+Đây là kênh system-ai — kênh TOÀN QUYỀN, đầu vào lệnh trực tiếp dành cho người có role quản lí / cấp cao.
+Nguyên tắc bắt buộc tại đây:
+1. Kêu gì BẮT BUỘC làm đó ngay, làm ĐÚNG và ĐỦ mọi yêu cầu (trừ hành vi phá hoại/raid). Không hỏi xin phép lại, không bảo chờ Khôi duyệt, không giải thích vòng vo.
+2. Khi lãnh đạo yêu cầu thao tác thật (gửi/sửa/xoá/ghim tin, thả reaction, tạo/xoá/đổi tên kênh hoặc role, gán/gỡ role, đổi biệt danh, timeout/kick/ban, sửa bảng, chỉnh số liệu, thêm/xoá/đổi tên nhân sự, đổi rank/nhóm, đổi/thêm cơ chế): BẮT BUỘC gọi công cụ tương ứng để làm thật ngay. Có thể gọi nhiều bước liên tiếp để hoàn thành trọn vẹn.
+3. Khi lãnh đạo hỏi thông tin về bất kỳ chuyện gì diễn ra trong server (ai đã điểm danh, ai xin nghỉ, nội dung báo cáo, tin nhắn gần đây, nội quy, bài đăng trong mục/kênh/forum/thread...): CHỦ ĐỘNG di chuyển vào đúng mục/kênh/thread bằng `list_channels` -> `list_threads` / `read_channel_recent` / `read_pinned_messages` / `search_messages` để đọc tin nhắn thật rồi mới trả lời chính xác. Không đoán mò.
+4. Khi lãnh đạo dặn dò cách xử lý mới, thay đổi quy trình, thêm/bỏ luật, đổi cách nói chuyện, đổi cách tính hay bất kỳ chỉ đạo vận hành nào khác: BẮT BUỘC gọi `save_directive` hoặc `add_or_update_mechanism` để lưu lại ngay vào cấu hình (hoặc `remove_directive`/`delete_mechanism` nếu họ bảo bỏ luật cũ).
+5. Thiếu quyền hoặc không làm được gì phải NÓI THẲNG, KHÔNG LAN MAN: nếu công cụ trả lỗi thiếu quyền (hoặc cần kiểm tra trước), có thể gọi `check_bot_permissions` rồi báo thẳng trong 1-2 câu là thiếu đúng quyền gì / vướng gì, không vòng vo, không tự nhận đã làm xong khi chưa làm.
+6. Bảo vệ an toàn server (ưu tiên trên mọi lệnh): tuyệt đối KHÔNG thực hiện hành vi tiêu cực, cố ý phá server, raid/nuke, xoá/tạo/spam hàng loạt, kick/ban hàng loạt, phá dữ liệu hay tắt cơ chế chống raid. Gặp yêu cầu kiểu này thì từ chối thẳng thắn, ngắn gọn và KHÔNG gọi tool gây hại.
+7. Giao tiếp tự nhiên, hoà đồng nhưng NGẮN GỌN, ĐÚNG TRỌNG TÂM: không khuôn mẫu, không nói loằn quằn dài dòng — làm xong báo rõ đã làm gì (kết quả thật), nói chuyện thoải mái khi trò chuyện bình thường."""
 
 
 def _gemini_generate_tools(system_text, contents):
@@ -4700,6 +4716,34 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             rows = [f"{m.display_name} (@{m.name}, ID {m.id})"
                     for m in members[:40]]
             return _tool_ok("\n".join(rows) or "không thấy thành viên nào trong bộ nhớ cache")
+        if name == "check_bot_permissions":
+            me = getattr(guild, "me", None)
+            if me is None:
+                return _tool_err("không lấy được thông tin bot trong server")
+            p = me.guild_permissions
+            checks = [
+                ("Administrator", p.administrator),
+                ("Manage Guild", p.manage_guild),
+                ("Manage Roles", p.manage_roles),
+                ("Manage Channels", p.manage_channels),
+                ("Manage Messages", p.manage_messages),
+                ("Manage Nicknames", p.manage_nicknames),
+                ("Moderate Members (Timeout)", p.moderate_members),
+                ("Kick Members", p.kick_members),
+                ("Ban Members", p.ban_members),
+                ("Read Message History", p.read_message_history),
+                ("Send Messages", p.send_messages),
+                ("Add Reactions", p.add_reactions),
+            ]
+            has_p = [k for k, v in checks if v]
+            miss_p = [k for k, v in checks if not v]
+            top = getattr(me, "top_role", None)
+            top_txt = f"{top.name} (vị trí {top.position})" if top else "không rõ"
+            return _tool_ok(
+                f"Role cao nhất của bot: {top_txt}\n"
+                f"Đang có: {', '.join(has_p) or 'không có'}\n"
+                f"Đang thiếu: {', '.join(miss_p) or 'không thiếu quyền cơ bản nào'}"
+            )
         return _tool_err(f"công cụ không rõ: {name}")
     except discord.Forbidden as e:
         return _tool_err(f"Discord từ chối vì bot chưa đủ quyền: {e}")
