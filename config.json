@@ -8,6 +8,8 @@
   "taxi_min_minutes": 35,
   "taxi_signature": "BOT TAXI",
   "fdsa_min_minutes": 45,
+  "fdsa_max_rank_exclusive": 5,
+  "warn_leave_limit_staff": 12,
   "fdsa_signature": "BOT FDSA",
   "staff_signature": "BOT",
   "summary_time": "00:00",
@@ -50,7 +52,5 @@
   ],
   "taxi_mechanisms": [],
   "fdsa_mechanisms": [],
-  "custom_params": {},
-  "fdsa_max_rank_exclusive": 6,
-  "warn_leave_limit_staff": 12
+  "custom_params": {}
 }
