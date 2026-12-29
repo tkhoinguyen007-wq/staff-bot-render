@@ -21,7 +21,9 @@
     "Darius Invasion khong can phai diem danh vi la cap cao / Ban Lanh Dao.",
     "Xử lý đơn tuyển dụng tại kênh 1581232442377764987: Khi có người nộp đơn, tự động đổi biệt danh của họ thành tên mà họ cung cấp và cấp role 1581188644851556443 cho họ."
   ],
-  "fdsa_rules": [],
+  "fdsa_rules": [
+    "2 ngay vang khong phep (khong lam du 45 phut) thi bi phat 1 BKD (Ban Kiem Diem)."
+  ],
   "staff_mechanisms": [
     {
       "id": "bao-thuc-10h-sang",
