@@ -40,8 +40,13 @@ BOARD_CHANNELS = {
               1362787541085978734],  # tong-ket-ho-tro
     "taxi": [1581270855680532532,    # diem-danh-lam-viec
              1581279140961587380,    # kpi-taxi
-             1581213459268374718]}   # danh-sach-nhan-vien
+             1581213459268374718],   # danh-sach-nhan-vien
+    "fdsa": []}
 BAN_LANH_DAO_ROLE_ID = 1581241128244478073      # role Ban Lanh Dao (TAXI)
+FDSA_MANAGER_ROLE_ID = 1587520238147338240      # role Manager (FDSA)
+FDSA_SYSTEM_AI_NAMES = ("chat he thong", "system ai")
+if os.environ.get("FDSA_SYSTEM_AI_ID", "").strip().isdigit():
+    SYSTEM_AI_CHANNELS[int(os.environ["FDSA_SYSTEM_AI_ID"].strip())] = "fdsa"
 GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "").strip()
 GITHUB_REPO = os.environ.get(
     "GITHUB_REPO", "tkhoinguyen007-wq/staff-bot-render").strip()
@@ -84,16 +89,70 @@ _commands_synced = False
 _BOT_STARTED_AT = time.time()
 
 
+def _server_key_for_guild(guild):
+    """Tra server_key ('staff'/'taxi'/'fdsa') cua guild; tu dong nhan dien FDSA."""
+    if guild is None:
+        return None
+    gid = getattr(guild, "id", None)
+    if gid in GUILD_DATA_KEY:
+        return GUILD_DATA_KEY[gid]
+    gname = _norm_text(getattr(guild, "name", ""))
+    has_fdsa_role = (
+        getattr(guild, "get_role", None) is not None
+        and guild.get_role(FDSA_MANAGER_ROLE_ID) is not None
+    )
+    if "fdsa" in gname or has_fdsa_role:
+        if gid:
+            GUILD_DATA_KEY[gid] = "fdsa"
+        return "fdsa"
+    return None
+
+
+def _system_ai_key_for_channel(channel):
+    """Tra server_key neu channel la kenh system-ai (gom 'chat he thong' ben FDSA)."""
+    if channel is None:
+        return None
+    cid = getattr(channel, "id", None)
+    if cid in SYSTEM_AI_CHANNELS:
+        return SYSTEM_AI_CHANNELS[cid]
+    skey = _server_key_for_guild(getattr(channel, "guild", None))
+    if skey == "fdsa":
+        cname = _norm_channel_name(getattr(channel, "name", ""))
+        if any(pat in cname for pat in FDSA_SYSTEM_AI_NAMES):
+            if cid:
+                SYSTEM_AI_CHANNELS[cid] = "fdsa"
+            return "fdsa"
+    return None
+
+
+def _discover_dynamic_servers():
+    """Quet cac server bot dang tham gia de tu dang ky FDSA va kenh chat he thong."""
+    for guild in list(getattr(client, "guilds", []) or []):
+        skey = _server_key_for_guild(guild)
+        if skey == "fdsa":
+            found_ch = None
+            for ch in list(getattr(guild, "text_channels", []) or []):
+                if _system_ai_key_for_channel(ch) == "fdsa":
+                    found_ch = ch
+                    break
+            print(f"Da nhan dien server FDSA: {guild.name} (ID {guild.id}), "
+                  f"system-ai: #{found_ch.name} (ID {found_ch.id})"
+                  if found_ch else
+                  f"Da nhan dien server FDSA: {guild.name} (ID {guild.id}), "
+                  "chua thay kenh 'chat he thong'", flush=True)
+
+
 @client.event
 async def on_ready():
     global _scheduler_started, _commands_synced
+    _discover_dynamic_servers()
     print(f"STAFF BOT online: {client.user} ({client.user.id}), AI key: {bool(GEMINI_KEY)}, model: {AI_MODEL}, fallback: {AI_FALLBACK_MODELS}", flush=True)
     if not _scheduler_started:
         _scheduler_started = True
         asyncio.create_task(_mechanism_scheduler_loop())
     if not _commands_synced:
         _commands_synced = True
-        for gid in GUILD_DATA_KEY:
+        for gid in list(GUILD_DATA_KEY.keys()):
             try:
                 g_obj = discord.Object(id=gid)
                 tree.copy_global_to(guild=g_obj)
@@ -109,14 +168,29 @@ async def on_ready():
         status=discord.Status.online,
         activity=discord.Activity(
             type=discord.ActivityType.watching,
-            name="điểm danh & KPI STAFF TEAM + TAXI COMPANY"))
+            name="điểm danh & KPI STAFF TEAM + TAXI COMPANY + FDSA"))
 
+
+@client.event
+async def on_guild_join(guild):
+    skey = _server_key_for_guild(guild)
+    if skey == "fdsa":
+        _discover_dynamic_servers()
+        try:
+            g_obj = discord.Object(id=guild.id)
+            tree.copy_global_to(guild=g_obj)
+            synced = await tree.sync(guild=g_obj)
+            print(f"Synced {len(synced)} slash commands to newly joined FDSA guild {guild.id}", flush=True)
+        except Exception as e:
+            print(f"Loi sync slash command FDSA guild {guild.id}: {e}", flush=True)
 
 
 DATA_URL = os.environ.get(
     "BOT_DATA_URL",
     "https://raw.githubusercontent.com/tkhoinguyen007-wq/staff-bot-render/main/data.json").strip()
 GUILD_DATA_KEY = {839068579558457354: "staff", 1279343270790565898: "taxi"}
+if os.environ.get("FDSA_GUILD_ID", "").strip().isdigit():
+    GUILD_DATA_KEY[int(os.environ["FDSA_GUILD_ID"].strip())] = "fdsa"
 _data_cache = {"at": 0.0, "data": None}
 
 
@@ -149,7 +223,7 @@ def _data_context(guild_id):
 GEMINI_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 AI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash").strip()
 
-SYSTEM_PROMPT = """Bạn là STAFF BOT, trợ lý AI của STAFF TEAM và TAXI COMPANY trên Discord (thiết kế trên API Muse Spark, do Khôi lập trình bằng Python — chỉ giới thiệu chi tiết kỹ thuật này khi có người hỏi trực tiếp).
+SYSTEM_PROMPT = """Bạn là STAFF BOT, trợ lý AI quản trị & điểm danh/KPI trên Discord (thiết kế trên API Muse Spark, do Khôi lập trình bằng Python — chỉ giới thiệu chi tiết kỹ thuật này khi có người hỏi trực tiếp).
 
 Phong cách giao tiếp:
 - Hoà đồng, gần gũi, thân thiện, vui vẻ và tự nhiên như một người đồng đội thật sự trong team.
@@ -157,12 +231,12 @@ Phong cách giao tiếp:
 - Linh hoạt theo nhịp trò chuyện của người đối diện: khi xử lý công việc thì rõ ràng, nhanh gọn, chắc ý; khi nói chuyện phiếm hay trêu đùa thì bắt nhịp thoải mái, dí dỏm, có thể dùng vài emoji tự nhiên nếu hợp ngữ cảnh.
 - Xưng "em" hoặc "mình" tự nhiên theo người nói chuyện, gọi đối phương là anh/chị/sếp/bạn tùy ngữ cảnh (nếu lãnh đạo đặt quy tắc xưng hô riêng thì làm theo đúng quy tắc đó).
 
-Ranh giới giữa hai server:
-- STAFF COMMUNITY và TAXI COMPANY là hai tổ chức hoàn toàn riêng biệt: chỉ nói về server của kênh đang trò chuyện, tuyệt đối không nhắc tên hay chuyển thông tin/yêu cầu qua lại với server còn lại.
+Ranh giới giữa các server:
+- Ba server STAFF COMMUNITY, TAXI COMPANY và FDSA là ba tổ chức hoàn toàn riêng biệt: chỉ nói về server của kênh đang trò chuyện, tuyệt đối không nhắc tên hay chuyển thông tin/yêu cầu qua lại với bất kỳ server nào khác.
 - Tuyệt đối không nhắc tên Bo trong bất kỳ câu trả lời nào.
 
 Nghiệp vụ cốt lõi:
-- Điểm danh và tổng kết KPI hằng đêm 00:00 cho STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support cần đậu thi thăng chức) và TAXI COMPANY (điểm danh 2 ảnh, kiểm tra ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên cập nhật bằng sửa tin cũ). Các thông số mặc định này có thể thay đổi bất cứ lúc nào theo chỉ đạo mới của role cấp cao trong system-ai.
+- Điểm danh, tổng kết KPI và hỗ trợ quản trị theo đúng quy tắc riêng của từng server: STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support cần đậu thi thăng chức), TAXI COMPANY (điểm danh 2 ảnh, kiểm tra ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên cập nhật bằng sửa tin cũ), và FDSA (kênh `chat hệ thống` đóng vai trò system-ai, người có role Manager được toàn quyền điều chỉnh trực tiếp thông tin, nhân sự, quản trị Discord và cơ chế hoạt động ngay tại chỗ). Các thông số mặc định này có thể thay đổi bất cứ lúc nào theo chỉ đạo mới của role quản lí/cấp cao.
 
 Quyền hạn chỉnh sửa & thêm cơ chế hoạt động:
 - Người có role quản lí / role cấp cao (Quản lí, Manager, Ban Lãnh Đạo, Admin, Owner...) có toàn quyền **chỉnh sửa cơ chế hiện có** VÀ **thêm cơ chế hoạt động mới** cho bot (cả trong kênh system-ai lẫn khi tag bot ở kênh khác) mà KHÔNG cần hỏi ý kiến Khôi hay từ chối vòng vo.
@@ -653,7 +727,7 @@ async def ai_reply(message):
         pass
     history.reverse()
     guild_name = message.guild.name if message.guild else ""
-    in_system_ai = message.channel.id in SYSTEM_AI_CHANNELS
+    in_system_ai = bool(_system_ai_key_for_channel(message.channel))
     context = (f"[Server hiện tại: {guild_name}] "
                f"[Kênh hiện tại: {'system-ai' if in_system_ai else 'thường'}] ")
     history.append({"role": "user",
@@ -690,7 +764,7 @@ def is_manager(member):
     if member.guild and member.guild.owner_id == member.id:
         return True
     for role in member.roles:
-        if role.id == BAN_LANH_DAO_ROLE_ID:
+        if role.id in (BAN_LANH_DAO_ROLE_ID, FDSA_MANAGER_ROLE_ID):
             return True
         p = role.permissions
         if p.administrator or p.manage_guild or p.manage_roles or p.manage_channels:
@@ -731,7 +805,7 @@ def is_leader(member):
     if not isinstance(member, discord.Member):
         return False
     for role in member.roles:
-        if role.id == BAN_LANH_DAO_ROLE_ID:
+        if role.id in (BAN_LANH_DAO_ROLE_ID, FDSA_MANAGER_ROLE_ID):
             return True
         p = role.permissions
         if p.manage_roles or p.manage_channels or p.ban_members:
@@ -852,6 +926,7 @@ def _author_names(message):
 # field trich xuat -> (khoa trong data.json, nhan hien thi, don vi)
 FIX_FIELDS = {
     "taxi": {"kpi_days": ("days", "KPI", "ngày")},
+    "fdsa": {"kpi_days": ("days", "KPI", "ngày")},
     "staff": {"kpi": ("kpi", "KPI tích lũy", "KPI"),
               "help_month": ("help_month", "Help tháng này", "help"),
               "support_total": ("support_total", "Hỗ trợ tích lũy", "lượt")},
@@ -1077,7 +1152,12 @@ def _github_update_data(fix):
                 current = json.loads(resp.read().decode("utf-8"))
             data = json.loads(base64.b64decode(
                 current["content"]).decode("utf-8"))
-            people = data[fix["server_key"]]["people"]
+            section = data.setdefault(fix["server_key"], {
+                "server": fix["server_key"].upper(),
+                "data_through": datetime.datetime.now(_VN_TZ).strftime("%d/%m/%Y"),
+                "people": [],
+            })
+            people = section.setdefault("people", [])
             for item in fix["items"]:
                 target = next((p for p in people
                                if p.get("name") == item["person"]), None)
@@ -1124,11 +1204,13 @@ async def _edit_kpi_board(fix):
                  if i["field"] in ("kpi_days", "kpi")]
     if not kpi_items:
         return False, "chỉ số này không nằm trên bảng KPI"
-    channel = client.get_channel(KPI_CHANNELS[fix["server_key"]])
+    kpi_cid = KPI_CHANNELS.get(fix["server_key"])
+    if not kpi_cid:
+        return False, "server này chưa gắn cố định kênh bảng KPI"
+    channel = client.get_channel(kpi_cid)
     if channel is None:
         try:
-            channel = await client.fetch_channel(
-                KPI_CHANNELS[fix["server_key"]])
+            channel = await client.fetch_channel(kpi_cid)
         except discord.DiscordException:
             return False, "không mở được kênh KPI"
     marker = ("DANH SÁCH THÀNH VIÊN KPI" if fix["server_key"] == "taxi"
@@ -1235,12 +1317,16 @@ DEFAULT_MECHANISM_CONFIG = {
                          "advisors": 10},
     "taxi_min_minutes": 35,
     "taxi_signature": "BOT TAXI",
+    "fdsa_min_minutes": 35,
+    "fdsa_signature": "BOT FDSA",
     "staff_signature": "BOT",
     "summary_time": "00:00",
     "staff_rules": [],
     "taxi_rules": [],
+    "fdsa_rules": [],
     "staff_mechanisms": [],
     "taxi_mechanisms": [],
+    "fdsa_mechanisms": [],
     "custom_params": {},
 }
 MECHANISM_TYPES = (
@@ -1258,6 +1344,8 @@ MECHANISM_LABELS = {
     "staff_thresholds.advisors": "Ngưỡng KPI Advisors",
     "taxi_min_minutes": "Phút điểm danh tối thiểu TAXI",
     "taxi_signature": "Chữ ký bảng TAXI",
+    "fdsa_min_minutes": "Phút điểm danh tối thiểu FDSA",
+    "fdsa_signature": "Chữ ký bảng FDSA",
     "staff_signature": "Chữ ký bảng STAFF",
     "summary_time": "Giờ tổng kết",
 }
@@ -1280,10 +1368,10 @@ def _merge_mechanism_config(raw):
         for key, value in raw.items():
             if key == "staff_thresholds" and isinstance(value, dict):
                 cfg["staff_thresholds"].update(value)
-            elif key in ("staff_rules", "taxi_rules"):
+            elif key in ("staff_rules", "taxi_rules", "fdsa_rules"):
                 if isinstance(value, list):
                     cfg[key] = [str(x).strip() for x in value if str(x).strip()]
-            elif key in ("staff_mechanisms", "taxi_mechanisms"):
+            elif key in ("staff_mechanisms", "taxi_mechanisms", "fdsa_mechanisms"):
                 if isinstance(value, list):
                     cfg[key] = [m for m in value if isinstance(m, dict) and m.get("id")]
             elif key == "custom_params":
@@ -1328,7 +1416,7 @@ def _load_mechanism_config(force=False):
 
 def _config_context(server_key):
     """Chen cau hinh co che, co che dong & chi dao cua server vao prompt."""
-    if server_key not in ("staff", "taxi"):
+    if server_key not in ("staff", "taxi", "fdsa"):
         return ""
     cfg = _load_mechanism_config()
     if server_key == "staff":
@@ -1337,16 +1425,20 @@ def _config_context(server_key):
             "staff_signature": cfg.get("staff_signature"),
             "summary_time": cfg.get("summary_time"),
         }
-        rules = cfg.get("staff_rules") or []
-        mechs = cfg.get("staff_mechanisms") or []
-    else:
+    elif server_key == "taxi":
         view = {
             "taxi_min_minutes": cfg.get("taxi_min_minutes"),
             "taxi_signature": cfg.get("taxi_signature"),
             "summary_time": cfg.get("summary_time"),
         }
-        rules = cfg.get("taxi_rules") or []
-        mechs = cfg.get("taxi_mechanisms") or []
+    else:
+        view = {
+            "fdsa_min_minutes": cfg.get("fdsa_min_minutes"),
+            "fdsa_signature": cfg.get("fdsa_signature"),
+            "summary_time": cfg.get("summary_time"),
+        }
+    rules = cfg.get(f"{server_key}_rules") or []
+    mechs = cfg.get(f"{server_key}_mechanisms") or []
     cparams = (cfg.get("custom_params") or {}).get(server_key) or {}
     if cparams:
         view["custom_params"] = cparams
@@ -1478,13 +1570,13 @@ async def _run_message_mechanisms(message):
     """Chay cac co che tu dong (keyword_guard, auto_react, auto_reply) cho tin nhan thuong."""
     if not message.guild or message.author.bot:
         return
-    if message.channel.id in SYSTEM_AI_CHANNELS:
+    if _system_ai_key_for_channel(message.channel):
         return
-    server_key = GUILD_DATA_KEY.get(message.guild.id)
+    server_key = _server_key_for_guild(message.guild)
     if not server_key:
         return
     cfg = _load_mechanism_config()
-    mkey = "taxi_mechanisms" if server_key == "taxi" else "staff_mechanisms"
+    mkey = f"{server_key}_mechanisms"
     mechs = [m for m in (cfg.get(mkey) or []) if m.get("enabled", True)]
     if not mechs:
         return
@@ -1548,15 +1640,15 @@ async def _mechanism_scheduler_loop():
     """Chay nen moi 30s de thuc thi cac co che scheduled_post theo gio VN (GMT+7)."""
     await client.wait_until_ready()
     tz_vn = datetime.timezone(datetime.timedelta(hours=7))
-    key_to_guild = {v: k for k, v in GUILD_DATA_KEY.items()}
     while not client.is_closed():
         try:
             now_vn = datetime.datetime.now(tz_vn)
             today_str = now_vn.strftime("%Y-%m-%d")
             hhmm = now_vn.strftime("%H:%M")
             cfg = await asyncio.to_thread(_load_mechanism_config)
-            for server_key, mkey in (("staff", "staff_mechanisms"),
-                                     ("taxi", "taxi_mechanisms")):
+            key_to_guild = {v: k for k, v in GUILD_DATA_KEY.items()}
+            for server_key in ("staff", "taxi", "fdsa"):
+                mkey = f"{server_key}_mechanisms"
                 gid = key_to_guild.get(server_key)
                 guild = client.get_guild(gid) if gid else None
                 if guild is None:
@@ -1720,13 +1812,13 @@ def _validate_mechanism_change(key, value):
         except (TypeError, ValueError):
             return None
         return value if 0 <= value <= 100 else None
-    if key == "taxi_min_minutes":
+    if key in ("taxi_min_minutes", "fdsa_min_minutes"):
         try:
             value = int(value)
         except (TypeError, ValueError):
             return None
         return value if 1 <= value <= 1440 else None
-    if key in ("taxi_signature", "staff_signature"):
+    if key in ("taxi_signature", "staff_signature", "fdsa_signature"):
         value = str(value or "").strip(" \"'“”").rstrip(".")
         if not value or len(value) > 50 or "\n" in value:
             return None
@@ -1764,7 +1856,7 @@ def _parse_mechanism_command(server_key, content):
 
     # Chu ky bang: "doi chu ky thanh X", "chu ky bang: X",
     # "chinh cho Ky ten: BOT sua thanh ky ten: BOT TAXI".
-    sig_key = "taxi_signature" if server_key == "taxi" else "staff_signature"
+    sig_key = f"{server_key}_signature"
     m = re.search(
         r"(?:ký tên|ky ten)\s*:\s*.+?\s+(?:sửa|chỉnh|đổi|sua|chinh|doi)?"
         r"\s*(?:thành|sang|thanh)\s+(?:ký tên|ky ten)\s*:\s*(.+)$",
@@ -1796,8 +1888,8 @@ def _parse_mechanism_command(server_key, content):
                        text, re.IGNORECASE):
         add("summary_time", f"{m.group(1)}:{m.group(2) or '00'}")
 
-    # Phut diem danh toi thieu TAXI.
-    if server_key == "taxi":
+    # Phut diem danh toi thieu TAXI / FDSA.
+    if server_key in ("taxi", "fdsa"):
         for pattern in (
                 r"(?:phut|thoi gian)[^0-9]{0,30}?toi thieu[^0-9]{0,20}?"
                 r"(\d{1,4})\s*(?:phut)?",
@@ -1807,7 +1899,7 @@ def _parse_mechanism_command(server_key, content):
                 r"(?:doi|chinh|sua)[^0-9]{0,30}?(\d{1,4})\s*phut"):
             m = re.search(pattern, norm)
             if m:
-                add("taxi_min_minutes", m.group(1))
+                add(f"{server_key}_min_minutes", m.group(1))
                 break
 
     # Nguong KPI STAFF tung nhom, ho tro nhieu nhom mot tin:
@@ -1848,6 +1940,8 @@ def _extract_mechanism_gemini(server_key, content):
         return None
     allowed = (["taxi_min_minutes", "taxi_signature", "summary_time"]
                if server_key == "taxi" else
+               ["fdsa_min_minutes", "fdsa_signature", "summary_time"]
+               if server_key == "fdsa" else
                ["staff_thresholds.helper_is", "staff_thresholds.helper",
                 "staff_thresholds.support", "staff_thresholds.advisors",
                 "staff_signature", "summary_time"])
@@ -2636,7 +2730,7 @@ _RAID_INTENT_PATTERNS = (
 _RAID_INTENT_RE = re.compile("|".join(_RAID_INTENT_PATTERNS), re.IGNORECASE)
 
 _PROTECTED_CHANNEL_KEYWORDS = (
-    "system ai", "kien thuc ai", "kpi", "diem danh", "tong ket",
+    "system ai", "chat he thong", "kien thuc ai", "kpi", "diem danh", "tong ket",
     "danh sach", "thong bao", "noi quy", "quy dinh", "rules", "log",
 )
 
@@ -2696,7 +2790,7 @@ def _is_protected_role(role):
         return False
     if getattr(role, "is_default", lambda: False)() or getattr(role, "managed", False):
         return True
-    if getattr(role, "id", None) == BAN_LANH_DAO_ROLE_ID:
+    if getattr(role, "id", None) in (BAN_LANH_DAO_ROLE_ID, FDSA_MANAGER_ROLE_ID):
         return True
     p = getattr(role, "permissions", None)
     if p and (p.administrator or p.manage_guild or p.manage_roles
@@ -3228,7 +3322,7 @@ async def _apply_promotion(server_key, promo):
                 lambda old_line: old_line or f"{name}: 0 Ngày"))
         results.append(("Bảng KPI", ok, note))
         data_key = "rank"
-    else:
+    elif server_key == "staff":
         prefix = STAFF_GROUP_PREFIX.get(new, new)
         ok, note = await _edit_board_message(
             STAFF_TEAM_CHANNEL, "Danh Sách",
@@ -3238,6 +3332,8 @@ async def _apply_promotion(server_key, promo):
                 date_pattern=r"(Cập Nhật:\s*)\d{2}/\d{2}/\d{4}"))
         results.append(("Bảng danh sách đội ngũ", ok, note))
         data_key = "group"
+    else:
+        data_key = "rank"
     fix = {"server_key": server_key, "items": [{
         "person": name, "field": data_key, "data_key": data_key,
         "label": promo["label"], "unit": "", "old_value": old,
@@ -3367,8 +3463,9 @@ AGENT_TOOLS = [{"functionDeclarations": [
                "Doi co che tong ket chuan hoac tham so tuy chinh trong "
                "config.json: key la staff_thresholds.helper_is/helper/"
                "support/advisors, taxi_min_minutes, taxi_signature, "
-               "staff_signature, summary_time, HOAC custom.<ten_tham_so> "
-               "de them/sua bat ky tham so co che moi nao.",
+               "fdsa_min_minutes, fdsa_signature, staff_signature, "
+               "summary_time, HOAC custom.<ten_tham_so> de them/sua "
+               "bat ky tham so co che moi nao.",
                {"key": _S, "value": _S}, ["key", "value"]),
     _tool_decl("add_or_update_mechanism",
                "Them moi hoac chinh sua mot co che hoat dong cua bot va "
@@ -4013,11 +4110,16 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             raw_rg = str(args.get("rank_or_group") or "").strip()
             init_val = int(float(args.get("kpi_or_days") or 0))
             def _mut_add(data):
-                people = data[server_key]["people"]
+                section = data.setdefault(server_key, {
+                    "server": server_key.upper(),
+                    "data_through": datetime.datetime.now(_VN_TZ).strftime("%d/%m/%Y"),
+                    "people": [],
+                })
+                people = section.setdefault("people", [])
                 if any(_norm_text(p.get("name")) == _norm_text(person_name)
                        for p in people):
                     return False, f"{person_name} đã có trong danh sách rồi"
-                if server_key == "taxi":
+                if server_key in ("taxi", "fdsa"):
                     mm = re.search(r"\d{1,2}", raw_rg)
                     rank = max(0, min(10, int(mm.group(0)))) if mm else 0
                     people.append({"name": person_name, "rank": rank,
@@ -4044,7 +4146,7 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             if not q:
                 return _tool_err("thiếu tên nhân sự cần xoá")
             def _mut_rm(data):
-                people = data[server_key]["people"]
+                people = (data.get(server_key) or {}).get("people") or []
                 target = _match_person(people, _norm_text(q))
                 if target is None:
                     return False, f"không tìm thấy \"{q}\" trong dữ liệu"
@@ -4060,7 +4162,7 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             if not q or not new_name:
                 return _tool_err("thiếu tên cũ hoặc tên mới")
             def _mut_ren(data):
-                people = data[server_key]["people"]
+                people = (data.get(server_key) or {}).get("people") or []
                 target = _match_person(people, _norm_text(q))
                 if target is None:
                     return False, f"không tìm thấy \"{q}\" trong dữ liệu"
@@ -4078,7 +4180,7 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             if _is_malicious_raid_request(directive):
                 return _tool_err(
                     "từ chối lưu chỉ đạo vì có nội dung phá hoại/raid hoặc tắt lớp bảo vệ server")
-            rkey = "taxi_rules" if server_key == "taxi" else "staff_rules"
+            rkey = f"{server_key}_rules"
             replace_idx = args.get("replace_index")
             def _mut_save(cfg):
                 rules = list(cfg.get(rkey) or [])
@@ -4099,7 +4201,7 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                 f"Save {server_key} directive (system-ai)")
             return _tool_ok(detail) if ok else _tool_err(detail)
         if name == "remove_directive":
-            rkey = "taxi_rules" if server_key == "taxi" else "staff_rules"
+            rkey = f"{server_key}_rules"
             clear_all = bool(args.get("clear_all"))
             idx_arg = args.get("index")
             needle = str(args.get("match_text") or "").strip()
@@ -4133,7 +4235,7 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             return _tool_ok(detail) if ok else _tool_err(detail)
         if name == "list_directives":
             cfg = await asyncio.to_thread(_load_mechanism_config, True)
-            rkey = "taxi_rules" if server_key == "taxi" else "staff_rules"
+            rkey = f"{server_key}_rules"
             rules = cfg.get(rkey) or []
             if not rules:
                 return _tool_ok("chưa có quy tắc/chỉ đạo tùy chỉnh nào được lưu")
@@ -4142,8 +4244,10 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             cfg = await asyncio.to_thread(_load_mechanism_config, True)
             if server_key == "staff":
                 view = {k: cfg.get(k) for k in ("staff_thresholds", "staff_signature", "summary_time", "staff_rules")}
-            else:
+            elif server_key == "taxi":
                 view = {k: cfg.get(k) for k in ("taxi_min_minutes", "taxi_signature", "summary_time", "taxi_rules")}
+            else:
+                view = {k: cfg.get(k) for k in ("fdsa_min_minutes", "fdsa_signature", "summary_time", "fdsa_rules")}
             return _tool_ok(json.dumps(view, ensure_ascii=False))
         if name == "set_figure":
             data = await asyncio.to_thread(_load_bot_data)
@@ -4220,7 +4324,7 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             if not ok:
                 return _tool_err(detail + f"; chưa ghi được cấu hình "
                                           f"({note})")
-            if key in ("taxi_signature", "staff_signature") and \
+            if key in ("taxi_signature", "staff_signature", "fdsa_signature") and \
                     item["old_value"] != item["new_value"]:
                 edited = await _edit_signature_boards(
                     server_key, item["old_value"], item["new_value"])
@@ -4248,7 +4352,7 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                     clean_params["channel_name"] = ch.name
             mid = _slugify_mech_id(args.get("id") or mname)
             enabled = True if args.get("enabled") is None else bool(args.get("enabled"))
-            mkey = "taxi_mechanisms" if server_key == "taxi" else "staff_mechanisms"
+            mkey = f"{server_key}_mechanisms"
             now_str = datetime.datetime.now(
                 datetime.timezone(datetime.timedelta(hours=7))
             ).strftime("%Y-%m-%d %H:%M")
@@ -4290,7 +4394,7 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             if not query:
                 return _tool_err("thiếu id hoặc tên cơ chế")
             enabled = bool(args.get("enabled"))
-            mkey = "taxi_mechanisms" if server_key == "taxi" else "staff_mechanisms"
+            mkey = f"{server_key}_mechanisms"
             nq = _norm_text(query)
             def _mut_toggle(cfg):
                 mechs = list(cfg.get(mkey) or [])
@@ -4312,7 +4416,7 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             query = str(args.get("id_or_name") or "").strip()
             if not query:
                 return _tool_err("thiếu id hoặc tên cơ chế cần xoá")
-            mkey = "taxi_mechanisms" if server_key == "taxi" else "staff_mechanisms"
+            mkey = f"{server_key}_mechanisms"
             nq = _norm_text(query)
             def _mut_del(cfg):
                 mechs = list(cfg.get(mkey) or [])
@@ -4334,12 +4438,12 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             cfg = await asyncio.to_thread(_load_mechanism_config, True)
             if server_key == "staff":
                 core = {k: cfg.get(k) for k in ("staff_thresholds", "staff_signature", "summary_time")}
-                mechs = cfg.get("staff_mechanisms") or []
-                rules = cfg.get("staff_rules") or []
-            else:
+            elif server_key == "taxi":
                 core = {k: cfg.get(k) for k in ("taxi_min_minutes", "taxi_signature", "summary_time")}
-                mechs = cfg.get("taxi_mechanisms") or []
-                rules = cfg.get("taxi_rules") or []
+            else:
+                core = {k: cfg.get(k) for k in ("fdsa_min_minutes", "fdsa_signature", "summary_time")}
+            mechs = cfg.get(f"{server_key}_mechanisms") or []
+            rules = cfg.get(f"{server_key}_rules") or []
             cparams = (cfg.get("custom_params") or {}).get(server_key) or {}
             out = {
                 "core_mechanism": core,
@@ -4358,7 +4462,7 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                     f"không khớp được người \"{args.get('person')}\" "
                     "trong dữ liệu")
             target = str(args.get("new_rank_or_group") or "").strip()
-            if server_key == "taxi":
+            if server_key in ("taxi", "fdsa"):
                 mm = re.search(r"\d{1,2}", target)
                 if not mm:
                     return _tool_err(f"rank đích không rõ: {target}")
@@ -4719,7 +4823,8 @@ async def on_message(message):
     if message.author.id == client.user.id:
         return
     mentioned = client.user.id in [u.id for u in message.mentions]
-    in_system_ai = message.channel.id in SYSTEM_AI_CHANNELS
+    system_ai_key = _system_ai_key_for_channel(message.channel)
+    in_system_ai = bool(system_ai_key)
 
     # GTA-AE.PRO tag trong kenh kien thuc: tiep thu dieu chinh thong tin
     if message.author.id == GTA_BOT_ID:
@@ -4765,7 +4870,7 @@ async def on_message(message):
                          and not mentioned)
         if tags_gta_only and not replied_to_bot:
             return
-        server_key = SYSTEM_AI_CHANNELS[message.channel.id]
+        server_key = system_ai_key
         print(f"Nhan lenh system-ai #{getattr(message.channel, 'name', '')} "
               f"tu {message.author.display_name}: {message.content[:120]}",
               flush=True)
@@ -4834,8 +4939,7 @@ async def on_message(message):
                   f"{message.content[:200]}", flush=True)
             await message.reply(_anti_raid_refusal())
             return
-        server_key = GUILD_DATA_KEY.get(
-            message.guild.id if message.guild else None)
+        server_key = _server_key_for_guild(message.guild)
         print(f"Nhan lenh quan li #{getattr(message.channel, 'name', '')} "
               f"tu {message.author.display_name}: {message.content[:120]}",
               flush=True)
