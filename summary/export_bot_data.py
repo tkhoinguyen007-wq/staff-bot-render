@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Sinh data.json rút gọn cho STAFF BOT trên Render trả lời số liệu thật.
-Hai server tách biệt: staff / taxi. Chạy sau lượt tổng kết 00:00."""
+Ba server tách biệt: staff / taxi / fdsa. Chạy sau lượt tổng kết 00:00."""
 import json, os
 from datetime import datetime
 
@@ -39,6 +39,19 @@ def main():
     last_day = max(days, key=lambda d: datetime.strptime(d, "%d/%m/%Y")) if days else None
     last = days.get(last_day, {}) if last_day else {}
 
+    fdsa_kpi = load("fdsa_kpi_state.json", {"people": []})
+    fdsa_warn = load("warn_leave_state_fdsa.json", {"recorded_dates": {}})
+    fdsa_people = [{
+        "name": p.get("name"), "unit": p.get("unit"),
+        "kpi_days": p.get("days", 0),
+    } for p in fdsa_kpi.get("people", [])]
+    fdsa_people.sort(key=lambda x: (x["unit"] or "", -x["kpi_days"]))
+    fdsa_dates = fdsa_warn.get("recorded_dates", {})
+    fdsa_last_day = (max(fdsa_dates, key=lambda d: datetime.strptime(d, "%d/%m/%Y"))
+                     if fdsa_dates else None)
+    fdsa_last = fdsa_dates.get(fdsa_last_day, {}) if fdsa_last_day else {}
+    fdsa_absent = set(fdsa_last.get("safe", [])) | set(fdsa_last.get("warning", []))
+
     data = {
         "staff": {
             "server": "STAFF COMMUNITY",
@@ -57,12 +70,25 @@ def main():
                 "leave": last.get("leave", []),
             },
         },
+        "fdsa": {
+            "server": "FDSA",
+            "data_through": fdsa_kpi.get("last_applied_date"),
+            "people": fdsa_people,
+            "last_attendance": {
+                "date": fdsa_last_day,
+                "worked": [p["name"] for p in fdsa_people
+                           if p["name"] not in fdsa_absent] if fdsa_last_day else [],
+                "not_worked": fdsa_last.get("warning", []),
+                "leave": fdsa_last.get("safe", []),
+            },
+        },
     }
     with open(OUT, "w") as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
     print(json.dumps({"written": OUT,
                       "staff_through": data["staff"]["data_through"],
-                      "taxi_through": data["taxi"]["data_through"]},
+                      "taxi_through": data["taxi"]["data_through"],
+                      "fdsa_through": data["fdsa"]["data_through"]},
                      ensure_ascii=False))
 
 if __name__ == "__main__":
