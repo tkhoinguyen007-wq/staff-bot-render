@@ -23,7 +23,8 @@
   ],
   "fdsa_rules": [
     "2 ngay vang khong phep (khong lam du 45 phut) thi bi phat 1 BKD (Ban Kiem Diem).",
-    "Khi nhan su len rank: Thieu 5 KPI va reset KPI ve 0."
+    "Khi nhan su len rank: Thieu 5 KPI va reset KPI ve 0.",
+    "Khi nhân sự lên rank, reset toàn bộ KPI về 0."
   ],
   "staff_mechanisms": [
     {
