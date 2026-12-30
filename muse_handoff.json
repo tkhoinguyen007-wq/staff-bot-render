@@ -63,6 +63,22 @@
       "needs_discord_reply": false,
       "status": "pending",
       "muse_note": ""
+    },
+    {
+      "id": "mh-20261231-022319-4109",
+      "server": "staff",
+      "guild_id": "839068579558457354",
+      "kind": "system_ai_sync",
+      "instruction": "chỉnh lại tin nhẵn cũ không được mà , mà lại gửi tin nhắn mới",
+      "requested_by": "[QTV]Khoi",
+      "channel_id": "1572937441453539338",
+      "message_id": "1587913983178834109",
+      "created_at": "2026-12-31 02:23",
+      "staff_bot_done": false,
+      "staff_bot_summary": "Dạ đúng rồi sếp ơi! Do em dùng công cụ gửi tin nhắn mới thay vì chỉnh sửa thẳng vào tin bảng danh sách cũ. Để em chỉnh lại đúng tinh thần sửa tin bảng danh sách luôn nha sếp! 🫡",
+      "needs_discord_reply": false,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
