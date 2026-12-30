@@ -95,6 +95,22 @@
       "needs_discord_reply": false,
       "status": "pending",
       "muse_note": ""
+    },
+    {
+      "id": "mh-20261231-023443-7374",
+      "server": "staff",
+      "guild_id": "839068579558457354",
+      "kind": "system_ai_sync",
+      "instruction": "đây là cái gì",
+      "requested_by": "[QTV]Khoi",
+      "channel_id": "1572937441453539338",
+      "message_id": "1587916856252047374",
+      "created_at": "2026-12-31 02:34",
+      "staff_bot_done": false,
+      "staff_bot_summary": "Dạ sếp ơi, đó là khung thông tin ngữ cảnh hệ thống (system context) mà Discord/Discord bot bridge truyền vào để em nhận diện chính xác sếp đang ở server nào, kênh nào, và có quyền hạn gì ạ. Nó giúp em biết ngay sếp là Owner/Manager để tuân thủ tuyệt đối các lệnh quản trị và thao tác đúng server mà không bị nhầm lẫn á sếp! 🫡",
+      "needs_discord_reply": false,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
