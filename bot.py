@@ -3823,10 +3823,14 @@ AGENT_TOOLS = [{"functionDeclarations": [
                ["channel"]),
     _tool_decl("edit_message",
                "Sua mot tin nhan da gui cua bot trong mot kenh: co the truyen "
-               "message_id hoac match_text de tim tin gan nhat cua bot.",
+               "message_id hoac match_text de tim tin gan nhat cua bot. "
+               "Dat remove_image_links=true de tu dong don sach moi link anh/png "
+               "trong text (co the bo trong new_content neu chi muon don link). "
+               "Sua text se GIU NGUYEN file anh dinh kem hien co cua tin nhan.",
                {"channel": _S, "new_content": _S, "message_id": _S,
-                "match_text": _S},
-               ["channel", "new_content"]),
+                "match_text": _S,
+                "remove_image_links": {"type": "BOOLEAN"}},
+               ["channel"]),
     _tool_decl("delete_message",
                "Xoa tin nhan trong mot kenh: theo message_id, hoac xoa tin "
                "gan nhat chua match_text, hoac xoa count tin gan nhat (1-20).",
@@ -4063,7 +4067,8 @@ Nguyên tắc bắt buộc tại đây:
      + Khi lãnh đạo bảo bỏ tag / chỉnh số liệu / sửa danh sách: chỉ được nói "đã sửa / đã bỏ tag" sau khi công cụ sửa thật (`edit_message`, `edit_board_text`, `remove_person`, `mark_excused`, `set_figure`...) trả về `ok: true`. Chỉ gọi tool đọc (`read_channel_recent`, `read_message_full`) KHÔNG phải là đã sửa!
      + Khi lãnh đạo bảo XOÁ nhân sự khỏi danh sách: gọi `remove_person` (sẽ tự xoá `data.json` và sửa trực tiếp tin nhắn bảng danh sách cũ trên Discord).
      + Khi lãnh đạo bảo nhân sự CÓ PHÉP / bỏ tag trên đơn điểm danh: BẮT BUỘC gọi `mark_excused` (tuyệt đối KHÔNG gọi `set_figure` để giữ nguyên số). Nếu 1 tin nhắn giao nhiều việc (vừa xoá người, vừa báo có phép nhiều người), gọi ĐỦ tất cả các công cụ trong cùng một lượt!
-     + Khi lãnh đạo gửi ảnh/file (trong tin nhắn hiện tại hoặc tin ngay trước đó) và yêu cầu thêm/gắn ảnh vào bảng danh sách hoặc tin nhắn cũ: BẮT BUỘC gọi `attach_image_to_message` để tải và gắn FILE ẢNH THẬT trực tiếp vào tin nhắn cũ (TUYỆT ĐỐI KHÔNG dán link `cdn.discordapp.com` vào text và KHÔNG bao giờ nói Discord API không cho lấy ảnh — bot làm được hoàn toàn!). Nếu lãnh đạo muốn đăng ảnh thành tin mới ở kênh khác, gọi `send_message` với `attach_latest_image: true`.
+     + Khi lãnh đạo gửi ảnh/file (trong tin nhắn hiện tại hoặc tin ngay trước đó) và yêu cầu thêm/gắn ảnh vào bảng danh sách hoặc tin nhắn cũ: BẮT BUỘC gọi `attach_image_to_message` để tải và gắn FILE ẢNH THẬT trực tiếp vào tin nhắn cũ (TUYỆT ĐỐI KHÔNG dán link URL vào text và KHÔNG bao giờ nói Discord API không cho lấy ảnh — bot làm được hoàn toàn!). Nếu lãnh đạo muốn đăng ảnh thành tin mới ở kênh khác, gọi `send_message` với `attach_latest_image: true`.
+     + CẢNH BÁO QUAN TRỌNG: Khi lãnh đạo gửi ẢNH CHỤP MÀN HÌNH để BÁO LỖI hoặc yêu cầu XOÁ/DỌN LINK (VD: "còn nè", "dọn link png này dùm", "xoá link ở cuối", "vẫn còn file .png"): TUYỆT ĐỐI KHÔNG gọi `attach_image_to_message` (sẽ gắn nhầm ảnh chụp báo lỗi vào bảng!). Thay vào đó, gọi `read_message_full` xem nội dung gốc rồi gọi `edit_message` (với `remove_image_links: true` hoặc bỏ hẳn dòng link thừa) để dọn chữ mà vẫn giữ nguyên ảnh đính kèm cũ!
 3. Khi lãnh đạo hỏi thông tin về bất kỳ chuyện gì diễn ra trong server (ai đã điểm danh, ai xin nghỉ, nội dung báo cáo, tin nhắn gần đây, nội quy, bài đăng trong mục/kênh/forum/thread...): CHỦ ĐỘNG di chuyển vào đúng mục/kênh/thread bằng `list_channels` -> `list_threads` / `read_channel_recent` / `read_pinned_messages` / `search_messages` để đọc tin nhắn thật rồi mới trả lời chính xác. Không đoán mò.
 4. Khi lãnh đạo dặn dò cách xử lý mới, thay đổi quy trình, thêm/bỏ luật, đổi cách nói chuyện, đổi cách tính hay bất kỳ chỉ đạo vận hành nào khác: BẮT BUỘC gọi `save_directive` hoặc `add_or_update_mechanism` để lưu lại ngay vào cấu hình (hoặc `remove_directive`/`delete_mechanism` nếu họ bảo bỏ luật cũ).
 5. Thiếu quyền hoặc không làm được gì phải NÓI THẲNG, KHÔNG LAN MAN: nếu công cụ trả lỗi thiếu quyền (hoặc cần kiểm tra trước), có thể gọi `check_bot_permissions` rồi báo thẳng trong 1-2 câu là thiếu đúng quyền gì / vướng gì, không vòng vo, không tự nhận đã làm xong khi chưa làm.
@@ -4225,25 +4230,54 @@ def _find_category(guild, query):
     return None, [c for _, c in scored[:5]]
 
 
+_MD_IMAGE_LINK_RE = re.compile(
+    r"!?\[[^\]]*\]\(\s*https?://[^)\s]+(?:discordapp\.(?:com|net)|discord\.com|\.(?:png|jpe?g|gif|webp|bmp|svg)(?:[?#][^)\s]*)?)[^)\s]*\s*\)",
+    re.IGNORECASE,
+)
 _DISCORD_CDN_URL_RE = re.compile(
-    r"https?://(?:cdn\.discordapp\.com|media\.discordapp\.net)/attachments/\S+",
+    r"<?https?://[^\s<>()]*(?:(?:cdn\.|media\.|images-ext-\d+\.)?discordapp\.(?:com|net)/(?:attachments|ephemeral-attachments|external)/[^\s<>()]+|discord\.com/attachments/[^\s<>()]+|[^\s<>()]+\.(?:png|jpe?g|gif|webp|bmp)(?:\?[^\s<>()]*)?)>?",
     re.IGNORECASE,
 )
 
 
 def _strip_discord_cdn_urls(text):
-    """Go cac link anh cdn.discordapp.com / media.discordapp.net bi dan vao text."""
+    """Go moi link anh/Discord CDN/Markdown image link (.png/.jpg/...) khoi noi dung text."""
     if not text:
         return ""
+    text = _MD_IMAGE_LINK_RE.sub("", text)
     lines = text.split("\n")
     out = []
     for ln in lines:
-        cleaned = _DISCORD_CDN_URL_RE.sub("", ln).strip()
-        # Neu ca dong chi la link anh (hoac link boc trong <...>) thi bo han dong do
-        if _DISCORD_CDN_URL_RE.search(ln) and cleaned in ("", "<>", "()", "[]"):
+        had_url = bool(_DISCORD_CDN_URL_RE.search(ln))
+        cleaned_ln = _DISCORD_CDN_URL_RE.sub("", ln)
+        stripped = cleaned_ln.strip()
+        if had_url and stripped in ("", "<>", "()", "[]", "-", "•", "*"):
             continue
-        out.append(_DISCORD_CDN_URL_RE.sub("", ln).rstrip() if _DISCORD_CDN_URL_RE.search(ln) else ln)
+        # Neu dong chi con ten file anh tro troi (vd "standard_visuals.png")
+        if re.fullmatch(r"[\[\(<📎\s]*[\w.\-]+\.(?:png|jpe?g|gif|webp|bmp)[\]\)>\s]*", stripped, re.IGNORECASE):
+            continue
+        out.append(cleaned_ln.rstrip() if had_url else ln)
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+def _is_link_cleanup_not_attach_request(user_text):
+    """Chan gan nham anh chup man hinh bao loi khi lanh dao chi yeu cau xoa/don link."""
+    norm = _norm_text(re.sub(r"<@!?\d+>", " ", user_text or ""))
+    if not norm:
+        return False
+    wants_attach = any(k in norm for k in (
+        "them anh", "them buc anh", "gan anh", "gan lai anh", "gan buc anh",
+        "dinh kem anh", "thay anh", "doi anh", "anh banner", "banner nay",
+        "buc anh nay", "anh nay vao", "dang anh", "gui anh nay",
+    ))
+    if wants_attach:
+        return False
+    cleanup_or_bug = any(k in norm for k in (
+        "xoa link", "don link", "go link", "bo link", "link png",
+        "file png", "file .png", "con ne", "van con", "con link",
+        "xoa file png", "don file", "xoa anh link",
+    ))
+    return cleanup_or_bug
 
 
 async def _find_recent_attachments(message, source_message_id=None):
@@ -4589,6 +4623,12 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             return _tool_ok(f"đã gửi vào kênh #{channel.name} "
                             f"(tin ID {sent.id}) nội dung: \"{content}\"")
         if name == "attach_image_to_message":
+            if _is_link_cleanup_not_attach_request(getattr(message, "content", "")):
+                return _tool_err(
+                    "BỊ CHẶN: Lãnh đạo đang yêu cầu XOÁ/DỌN LINK hoặc gửi ảnh chụp màn hình báo lỗi, "
+                    "KHÔNG phải yêu cầu gắn ảnh chụp đó vào bảng! Hãy gọi read_message_full để xem "
+                    "chính xác text gốc rồi gọi edit_message (với remove_image_links=true) để xoá link thừa "
+                    "mà vẫn giữ nguyên ảnh đính kèm hiện có.")
             channel, err = await _tool_channel(
                 guild, _resolve_board_channel_arg(args.get("channel"), server_key))
             if channel is None:
@@ -4651,11 +4691,13 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                 f"vào tin nhắn cũ ID {target_msg.id} ở #{channel.name}"
                 + (" và đã dọn sạch link URL ảnh thừa trong text" if strip_urls else ""))
         if name == "edit_message":
-            channel, err = await _tool_channel(guild, args.get("channel"))
+            channel, err = await _tool_channel(
+                guild, _resolve_board_channel_arg(args.get("channel"), server_key))
             if channel is None:
                 return _tool_err(err)
+            remove_links = bool(args.get("remove_image_links"))
             new_content = str(args.get("new_content") or "").strip()
-            if not new_content:
+            if not new_content and not remove_links:
                 return _tool_err("nội dung mới trống")
             mid = _channel_id_in_text(str(args.get("message_id") or ""))
             target_msg = None
@@ -4676,8 +4718,15 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                         break
             if target_msg is None:
                 return _tool_err(f"không tìm thấy tin nhắn phù hợp của bot ở #{channel.name}")
-            await target_msg.edit(content=new_content[:2000])
-            return _tool_ok(f"đã sửa tin nhắn ID {target_msg.id} ở #{channel.name}")
+            final_text = new_content if new_content else (target_msg.content or "")
+            if remove_links:
+                final_text = _strip_discord_cdn_urls(final_text)
+            if not final_text.strip():
+                return _tool_err("nội dung sau khi dọn bị trống")
+            await target_msg.edit(content=final_text[:2000])
+            return _tool_ok(
+                f"đã sửa tin nhắn ID {target_msg.id} ở #{channel.name}"
+                + (" (đã dọn sạch link ảnh/png thừa)" if remove_links else ""))
         if name == "delete_message":
             channel, err = await _tool_channel(guild, args.get("channel"))
             if channel is None:
@@ -5401,7 +5450,8 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                 f"#{channel.name} (ID {channel.id}, {len(rows)} tin):\n"
                 + ("\n".join(rows) or "(không có tin nhắn phù hợp)"))
         if name == "read_message_full":
-            channel, err = await _tool_channel(guild, args.get("channel"))
+            channel, err = await _tool_channel(
+                guild, _resolve_board_channel_arg(args.get("channel"), server_key))
             if channel is None:
                 return _tool_err(err)
             if not hasattr(channel, "history"):
@@ -5431,11 +5481,13 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             if target_msg is None:
                 return _tool_err(f"không thấy tin nhắn phù hợp trong #{channel.name}")
             can_edit = (target_msg.author.id == client.user.id)
+            att_list = [f"{a.filename} ({a.size}B)" for a in (getattr(target_msg, "attachments", None) or [])]
             return _tool_ok(
                 f"channel: #{channel.name} (ID {channel.id})\n"
                 f"message_id: {target_msg.id}\n"
                 f"author: {target_msg.author.display_name} (ID {target_msg.author.id})\n"
                 f"can_edit: {str(can_edit).lower()}\n"
+                f"attachments: {', '.join(att_list) if att_list else 'none'}\n"
                 f"raw_content:\n{target_msg.content or '(trống)'}"
             )
         if name == "read_pinned_messages":
