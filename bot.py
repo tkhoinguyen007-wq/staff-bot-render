@@ -290,9 +290,9 @@ AI_FALLBACK_MODELS = [
         "gemini-3.5-flash-lite,gemini-3.6-flash"
     ).split(",") if m.strip()
 ]
-AI_PRIMARY_TIMEOUT = int(os.environ.get("AI_PRIMARY_TIMEOUT", "15"))
-AI_FALLBACK_TIMEOUT = int(os.environ.get("AI_FALLBACK_TIMEOUT", "25"))
-AI_COOLDOWN_SEC = int(os.environ.get("AI_COOLDOWN_SEC", "300"))
+AI_PRIMARY_TIMEOUT = int(os.environ.get("AI_PRIMARY_TIMEOUT", "7"))
+AI_FALLBACK_TIMEOUT = int(os.environ.get("AI_FALLBACK_TIMEOUT", "15"))
+AI_COOLDOWN_SEC = int(os.environ.get("AI_COOLDOWN_SEC", "900"))
 _MODEL_COOLDOWN = {}  # model -> unix timestamp het han tam nghi
 
 
@@ -3871,9 +3871,10 @@ AGENT_TOOLS = [{"functionDeclarations": [
                 "is_delta": {"type": "BOOLEAN"}},
                ["person", "field", "value_or_delta"]),
     _tool_decl("add_person",
-               "Them nhan su moi vao data.json cua server hien tai. "
-               "TAXI: rank (0-10), days (mac dinh 0). STAFF: group "
-               "(Helper IS/Helper/Support/Advisors), kpi/help_month/support_total.",
+               "Them nhan su moi vao data.json VA tu dong sua truc tiep "
+               "tin nhan bang danh sach doi ngu/nhan vien cu tren Discord "
+               "(KHONG gui tin moi). TAXI: rank (0-10), days (mac dinh 0). "
+               "STAFF: group (Helper IS/Helper/Support/Advisors), kpi/help_month/support_total.",
                {"name": _S, "rank_or_group": _S, "kpi_or_days": _N},
                ["name"]),
     _tool_decl("remove_person",
@@ -4057,7 +4058,7 @@ def _gemini_generate_tools(system_text, contents):
     models = _ordered_ai_models()
     last_error = None
     for model in models:
-        thinking_req = "MEDIUM"
+        thinking_req = "LOW"
         for attempt in range(2):
             gen = {"maxOutputTokens": 2048}
             if "helium" in model or "3." in model:
@@ -4629,6 +4630,7 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                 return _tool_err("thiếu tên nhân sự")
             raw_rg = str(args.get("rank_or_group") or "").strip()
             init_val = int(float(args.get("kpi_or_days") or 0))
+            added_meta = {}
             def _mut_add(data):
                 section = data.setdefault(server_key, {
                     "server": server_key.upper(),
@@ -4636,28 +4638,72 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                     "people": [],
                 })
                 people = section.setdefault("people", [])
-                if any(_norm_text(p.get("name")) == _norm_text(person_name)
-                       for p in people):
-                    return False, f"{person_name} đã có trong danh sách rồi"
                 if server_key in ("taxi", "fdsa"):
                     mm = re.search(r"\d{1,2}", raw_rg)
                     rank = max(0, min(10, int(mm.group(0)))) if mm else 0
+                    added_meta["rank"] = rank
+                    if any(_norm_text(p.get("name")) == _norm_text(person_name)
+                           for p in people):
+                        return False, f"{person_name} đã có trong data.json rồi"
                     people.append({"name": person_name, "rank": rank,
                                    "days": max(0, init_val)})
-                    return True, f"đã thêm {person_name} (Rank {rank}, {max(0, init_val)} ngày KPI)"
+                    return True, f"đã thêm {person_name} (Rank {rank}, {max(0, init_val)} ngày KPI) vào data.json"
                 group = next(
                     (g for g in STAFF_GROUP_LADDER
                      if _norm_text(g) == _norm_text(raw_rg)
                      or (raw_rg and _norm_text(g) in _norm_text(raw_rg))),
                     "Helper IS")
+                added_meta["group"] = group
+                if any(_norm_text(p.get("name")) == _norm_text(person_name)
+                       for p in people):
+                    return False, f"{person_name} đã có trong data.json rồi"
                 people.append({"name": person_name, "group": group,
                                "kpi": max(0, init_val), "help_month": 0,
                                "support_total": 0})
-                return True, f"đã thêm {person_name} (nhóm {group}, {max(0, init_val)} KPI)"
-            ok, detail = await asyncio.to_thread(
+                return True, f"đã thêm {person_name} (nhóm {group}, {max(0, init_val)} KPI) vào data.json"
+            data_ok, data_detail = await asyncio.to_thread(
                 _github_mutate_data, _mut_add,
                 f"Add {server_key} person {person_name} (system-ai)")
-            return _tool_ok(detail) if ok else _tool_err(detail)
+            # Tu dong sua truc tiep tin nhan bang danh sach cu tren Discord (KHONG gui tin moi)
+            today_str = datetime.datetime.now(_VN_TZ).strftime("%d/%m/%Y")
+            if server_key == "staff":
+                grp = added_meta.get("group") or "Helper IS"
+                target_sec = "Helper" if grp == "Helper IS" else grp
+                prefix = STAFF_GROUP_PREFIX.get(grp, grp)
+                board_ok, board_note = await _edit_board_message(
+                    STAFF_TEAM_CHANNEL, "Danh Sách",
+                    lambda c: _move_name_in_sections(
+                        c, person_name, target_sec, _staff_team_header,
+                        _staff_name_line, lambda _old: f"{prefix} {person_name}",
+                        today=today_str,
+                        date_pattern=r"(Cập Nhật:\s*)\d{2}/\d{2}/\d{4}"))
+                board_detail = (
+                    f"đã thêm trực tiếp {prefix} {person_name} vào tin nhắn danh sách đội ngũ cũ"
+                    if board_ok and not board_note
+                    else (board_note or "chưa sửa được bảng danh sách đội ngũ"))
+            elif server_key == "taxi":
+                rk = added_meta.get("rank", 0)
+                board_ok, board_note = await _edit_board_message(
+                    TAXI_ROSTER_CHANNEL, "DANH SÁCH THÀNH VIÊN TAXI",
+                    lambda c: _move_name_in_sections(
+                        c, person_name, rk, _taxi_roster_header,
+                        _plain_name_line, lambda _old: person_name,
+                        today=today_str,
+                        date_pattern=r"(TỔNG KẾT:\s*)\d{2}/\d{2}/\d{4}"))
+                board_detail = (
+                    f"đã thêm trực tiếp {person_name} (Rank {rk}) vào tin nhắn danh sách nhân viên cũ"
+                    if board_ok and not board_note
+                    else (board_note or "chưa sửa được bảng danh sách nhân viên"))
+            else:
+                board_ok, board_detail = False, "bảng danh sách FDSA sẽ được Muse đồng bộ"
+            board_tag = board_detail if board_ok else f"[CHƯA SỬA ĐƯỢC TIN NHẮN DISCORD: {board_detail}]"
+            full_detail = f"dữ liệu: {data_detail}; bảng danh sách Discord: {board_tag}"
+            if data_ok or board_ok:
+                res = _tool_ok(full_detail)
+                if not board_ok:
+                    res["board_failed"] = True
+                return res
+            return _tool_err(full_detail)
         if name == "remove_person":
             qerr = _check_anti_raid_quota(gid, "remove_person", turn_counts)
             if qerr:
@@ -5553,13 +5599,13 @@ async def _agent_reply(message, server_key, channel_label="system-ai",
         return None, False
     history = []
     try:
-        async for m in message.channel.history(limit=15):
+        async for m in message.channel.history(limit=8):
             if m.id == message.id or not m.content:
                 continue
             role = "model" if m.author.id == client.user.id else "user"
             prefix = "" if role == "model" else f"[{m.author.display_name}]: "
             history.append({"role": role,
-                            "parts": [{"text": prefix + m.content[:1500]}]})
+                            "parts": [{"text": prefix + m.content[:800]}]})
     except discord.DiscordException:
         pass
     history.reverse()
@@ -5569,30 +5615,39 @@ async def _agent_reply(message, server_key, channel_label="system-ai",
         author_roles = [r.name for r in message.author.roles
                         if not r.is_default()][:6]
     role_info = f" (role: {', '.join(author_roles)})" if author_roles else ""
+    key_chs = (
+        f"[ID kênh bảng của server này — dùng thẳng không cần list_channels: "
+        f"danh_sach={ROSTER_CHANNELS.get(server_key)}, "
+        f"diem_danh={ATTENDANCE_CHANNELS.get(server_key)}, "
+        f"kpi={KPI_CHANNELS.get(server_key)}] "
+    )
     context = (f"[Server hiện tại: {guild_name}] "
                f"[Kênh hiện tại: {channel_label}] "
+               f"{key_chs}"
                f"[Người ra lệnh (role quản lí/cấp cao): {message.author.display_name}{role_info}] ")
     contents = history + [{"role": "user", "parts": [
         {"text": context + message.content[:2000]}]}]
-    system_text = (SYSTEM_PROMPT + AGENT_SYSTEM_EXTRA
-                   + _config_context(server_key)
-                   + _data_context(message.guild.id
-                                   if message.guild else None))
+    cfg_ctx, data_ctx = await asyncio.to_thread(
+        lambda: (_config_context(server_key),
+                 _data_context(message.guild.id if message.guild else None)))
+    system_text = (SYSTEM_PROMPT + AGENT_SYSTEM_EXTRA + cfg_ctx + data_ctx)
     _agent_write_ok = False
     tool_details = []
     failed_write_details = []
     turn_counts = {}
     try:
         async with message.channel.typing():
-            for _step in range(12):
+            for _step in range(10):
                 content = await asyncio.to_thread(
                     _gemini_generate_tools, system_text, contents)
                 parts = content.get("parts") or []
                 calls = [p["functionCall"] for p in parts
                          if isinstance(p, dict) and p.get("functionCall")]
                 if not calls:
-                    text = "".join(p.get("text", "") for p in parts
-                                   if isinstance(p, dict)).strip()
+                    text = "".join(
+                        p.get("text", "") for p in parts
+                        if isinstance(p, dict) and not p.get("thought")
+                    ).strip()
                     if out_meta is not None:
                         out_meta["queued_muse"] = bool(turn_counts.get("queue_muse_task"))
                         out_meta["tools_used"] = list(tool_details)
@@ -5757,11 +5812,24 @@ async def on_message(message):
                                    or reply)[:380]
                     has_failed_writes = bool(agent_meta.get("failed_writes"))
                     fully_done = bool(agent_tool_ok) and not has_failed_writes
-                    asyncio.create_task(_auto_handoff_system_ai(
-                        message, server_key,
-                        staff_bot_done=fully_done,
-                        staff_bot_summary=summary_txt,
-                        needs_discord_reply=has_failed_writes))
+                    # Chi ghi muse_handoff.json khi Muse that su can xu ly/dong bo
+                    # (tranh day commit lien tuc len main gay restart bot tren Render).
+                    msg_norm = _norm_text(message.content)
+                    needs_muse_sync = (
+                        has_failed_writes
+                        or (not fully_done and any(k in msg_norm for k in (
+                            "muse", "00:00", "tong ket", "bang luong", "anh diem danh",
+                            "diem danh", "danh sach", "xoa ", "them ", "co phep",
+                            "bo tag", "go tag", "sua ", "chinh ", "cap nhat",
+                            "doi co che", "thang chuc", "len rank", "doi rank",
+                        )))
+                    )
+                    if needs_muse_sync:
+                        asyncio.create_task(_auto_handoff_system_ai(
+                            message, server_key,
+                            staff_bot_done=fully_done,
+                            staff_bot_summary=summary_txt,
+                            needs_discord_reply=has_failed_writes or (not fully_done)))
                 return
 
             # Du phong deterministic khi AI loi/het quota
@@ -5794,8 +5862,14 @@ async def on_message(message):
             await message.reply(
                 "AI tức thời bên em đang hơi nghẽn nên em đã chuyển thẳng "
                 "yêu cầu này vào hàng đợi cho trợ lý Muse xử lý giúp anh/chị rồi nha!")
-        except discord.DiscordException as e:
-            print(f"Loi phan hoi system-ai: {e}", flush=True)
+        except Exception as e:
+            print(f"Loi phan hoi system-ai: {type(e).__name__}: {e}", flush=True)
+            try:
+                await message.reply(
+                    f"Em gặp lỗi kỹ thuật nhẹ ({type(e).__name__}) nên chưa xử lý xong — anh/chị nhắn lại giúp em nhé!"
+                )
+            except Exception:
+                pass
         return
 
     if not mentioned:
@@ -5851,8 +5925,14 @@ async def on_message(message):
         await message.reply(reply or (
             "Ok mình nắm rồi nha, hiện AI bên mình đang hơi bận nên bạn "
             "nhắn lại sau chút xíu hoặc ghé system-ai để mình xử lý liền!"))
-    except discord.DiscordException as e:
-        print(f"Loi phan hoi lenh quan li: {e}", flush=True)
+    except Exception as e:
+        print(f"Loi phan hoi lenh quan li: {type(e).__name__}: {e}", flush=True)
+        try:
+            await message.reply(
+                f"Em gặp lỗi kỹ thuật nhẹ ({type(e).__name__}) nên chưa xử lý xong — anh/chị thử lại giúp em nhé!"
+            )
+        except Exception:
+            pass
 
 
 if __name__ == "__main__":
