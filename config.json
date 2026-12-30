@@ -55,5 +55,9 @@
   ],
   "taxi_mechanisms": [],
   "fdsa_mechanisms": [],
-  "custom_params": {}
+  "custom_params": {
+    "fdsa": {
+      "rank_up_kpi_required": "-5"
+    }
+  }
 }
