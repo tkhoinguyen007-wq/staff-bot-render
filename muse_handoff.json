@@ -223,6 +223,22 @@
       "needs_discord_reply": true,
       "status": "done",
       "muse_note": "Đã kiểm tra nội dung tin danh sách đội ngũ: cuối tin là Cập Nhật:31/12/2026, không còn link .png/standard_visuals.png; ảnh hiển thị là file đính kèm thật."
+    },
+    {
+      "id": "mh-20261231-060920-8630",
+      "server": "fdsa",
+      "guild_id": "1272588433428185200",
+      "kind": "system_ai_sync",
+      "instruction": "Phần kpi gia bin lên rank 1  giờ chỉnh lại về 1 kpi",
+      "requested_by": "[ F.T.O - 01 ] Erliing Haaland",
+      "channel_id": "1587515660206874744",
+      "message_id": "1587970838781628630",
+      "created_at": "2026-12-31 06:09",
+      "staff_bot_done": false,
+      "staff_bot_summary": "set_figure: số mới không hợp lệ hoặc người này chưa có số hiện tại trong dữ liệu; read_message_full: channel: #📊┃ᴋᴘɪ (ID 1569257691581259836)\nmessage_id: 1587881149236125727\nauthor: FDSA | BOT (ID 1572692030079893544)\ncan_edit: true\nattachments: none\nraw_content:\n# KPI #\n\n**\n<@&1569065301776007408>\n\n- Foster Gost: 14 ngày ( + 1 )\n- Minh Viet: 4 ngày\n\n<@&1569065104664690768>\n\n- ",
+      "needs_discord_reply": true,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
