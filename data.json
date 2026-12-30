@@ -290,11 +290,19 @@
       "not_worked": [
         "Minh Viet",
         "Maji Fushiana",
-        "Hoang Ngoc Thao",
-        "Sebastian Thanh"
+        "Hoang Ngoc Thao"
       ],
-      "leave": []
+      "leave": [
+        "Sebastian Thanh"
+      ]
     },
-    "excused_overrides": []
+    "excused_overrides": [
+      {
+        "date": "30/12/2026",
+        "person": "Sebastian Thanh",
+        "note": "Nghỉ phép từ 30/12/2026 đến 5/1/2027",
+        "updated_at": "2026-12-31 06:08"
+      }
+    ]
   }
 }
