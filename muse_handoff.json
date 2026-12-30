@@ -15,6 +15,22 @@
       "needs_discord_reply": false,
       "status": "pending",
       "muse_note": ""
+    },
+    {
+      "id": "mh-20261231-022005-5097",
+      "server": "staff",
+      "guild_id": "839068579558457354",
+      "kind": "system_ai_sync",
+      "instruction": "cập nhật ngay luôn đi",
+      "requested_by": "[QTV]Khoi",
+      "channel_id": "1572937441453539338",
+      "message_id": "1587913153587585097",
+      "created_at": "2026-12-31 02:20",
+      "staff_bot_done": true,
+      "staff_bot_summary": "remove_person: không tìm thấy \"QTV]Khoi\" trong dữ liệu; remove_person: không tìm thấy \"QTV Khoi\" trong dữ liệu; list_members: Khoi [ BOT ] (@STAFF BOT, ID 1572692030079893544)\n[QTV]Khoi (@_ngkhoi.9999, ID 793818014403002369)\nKhoi_Hoang (@khoi_hoang, ID 1093773286443339857)\nAhahahahah (@khoi_100, ID 1120926780996460624)\n⑫ Support▮BuiKhoi Nguyen (@khoinguyen.1703, ID 129992443036",
+      "needs_discord_reply": false,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
