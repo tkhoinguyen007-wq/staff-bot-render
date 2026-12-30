@@ -1,27 +1,20 @@
 {
   "staff": {
     "server": "STAFF COMMUNITY",
-    "data_through": "29/12/2026",
+    "data_through": "30/12/2026",
     "people": [
-      {
-        "name": "Wiliam Tuong",
-        "group": "Helper",
-        "kpi": 67,
-        "help_month": 235,
-        "support_total": 68
-      },
       {
         "name": "Luon Dung",
         "group": "Advisors",
-        "kpi": 49,
-        "help_month": 249,
+        "kpi": 50,
+        "help_month": 260,
         "support_total": 88
       },
       {
         "name": "Erliing Haaland",
         "group": "Support",
         "kpi": 41,
-        "help_month": 469,
+        "help_month": 470,
         "support_total": 20
       },
       {
@@ -29,21 +22,21 @@
         "group": "Support",
         "kpi": 37,
         "help_month": 199,
-        "support_total": 11
+        "support_total": 14
       },
       {
         "name": "Nguyen akasi",
         "group": "Helper",
         "kpi": 33,
-        "help_month": 226,
+        "help_month": 228,
         "support_total": 6
       },
       {
         "name": "Hien Phuong",
         "group": "Helper",
         "kpi": 31,
-        "help_month": 238,
-        "support_total": 3
+        "help_month": 242,
+        "support_total": 4
       },
       {
         "name": "Hatsune Miku",
@@ -53,7 +46,7 @@
         "support_total": 0
       },
       {
-        "name": "Patrick Jane",
+        "name": "BuiKhoi Nguyen",
         "group": "Support",
         "kpi": 5,
         "help_month": 169,
@@ -62,91 +55,140 @@
       {
         "name": "Vo Quang Tien",
         "group": "Support",
-        "kpi": 4,
-        "help_month": 261,
-        "support_total": 42
+        "kpi": 5,
+        "help_month": 268,
+        "support_total": 43
+      },
+      {
+        "name": "Wiliam Tuong",
+        "group": "Support",
+        "kpi": 1,
+        "help_month": 241,
+        "support_total": 70
+      },
+      {
+        "name": "QTV]Khoi",
+        "group": "Support",
+        "kpi": 0,
+        "help_month": 0,
+        "support_total": 0
+      },
+      {
+        "name": "Minh Viet",
+        "group": "Helper IS",
+        "kpi": 0,
+        "help_month": 2,
+        "support_total": 0
+      },
+      {
+        "name": "Son Martin",
+        "group": "Helper IS",
+        "kpi": 0,
+        "help_month": 2,
+        "support_total": 0
+      },
+      {
+        "name": "Huu Huynh",
+        "group": "Helper IS",
+        "kpi": 0,
+        "help_month": 6,
+        "support_total": 0
+      },
+      {
+        "name": "Tap Can Binh",
+        "group": "Helper IS",
+        "kpi": 0,
+        "help_month": 2,
+        "support_total": 0
+      },
+      {
+        "name": "Vu Viet Duc",
+        "group": "Helper IS",
+        "kpi": 0,
+        "help_month": 0,
+        "support_total": 0
       }
     ]
   },
   "taxi": {
     "server": "TAXI COMPANY",
-    "data_through": "29/12/2026",
+    "data_through": "30/12/2026",
     "people": [
       {
         "name": "Luon Dung",
         "rank": 10,
-        "days": 103
+        "days": 104
       },
       {
         "name": "Son Martin",
         "rank": 5,
-        "days": 3
+        "days": 4
       },
       {
         "name": "Darius Invasion",
         "rank": 5,
-        "days": 2
+        "days": 3
       },
       {
         "name": "Tran Van Thai",
         "rank": 2,
-        "days": 6
+        "days": 7
       },
       {
         "name": "Daniel Triet",
         "rank": 2,
-        "days": 2
+        "days": 3
       },
       {
         "name": "Thomas Duy",
         "rank": 2,
-        "days": 2
+        "days": 3
       },
       {
         "name": "Vu Viet Duc",
         "rank": 2,
-        "days": 2
+        "days": 3
       },
       {
         "name": "Dinh Thanh Dat",
         "rank": 2,
-        "days": 0
+        "days": 1
       },
       {
-        "name": "Shin Nosuke",
+        "name": "Tap Can Binh",
         "rank": 0,
-        "days": 6
+        "days": 7
       },
       {
         "name": "Tu Ma Y",
         "rank": 0,
-        "days": 1
+        "days": 2
       },
       {
         "name": "Lanh Vy",
         "rank": 0,
-        "days": 1
+        "days": 2
       }
     ],
     "last_attendance": {
-      "date": "29/12/2026",
+      "date": "30/12/2026",
       "worked": [
-        "Nguyen Anh Quy",
         "Dinh Thanh Dat",
-        "Shin Nosuke",
-        "Tu Ma Y",
         "Vu Viet Duc",
+        "Daniel Triet",
         "Thomas Duy",
+        "Tap Can Binh",
+        "Tu Ma Y",
         "Lanh Vy"
       ],
       "not_worked": [
-        "Wiliiam Minh",
-        "Tran Van Thai",
         "M k Vu",
-        "Huynhh Thoaii"
+        "Huynhh Thoaii",
+        "Anh Thw Em",
+        "law taixiu"
       ],
       "leave": [
-        "Daniel Triet"
+        "Tran Van Thai"
       ]
     }
   }
