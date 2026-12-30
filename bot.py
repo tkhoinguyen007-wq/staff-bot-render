@@ -48,6 +48,16 @@ BOARD_CHANNELS = {
     "fdsa": [1569264754374082641,    # 💼┃ᴛᴏ̂̉ɴɢ-ᴋᴇ̂́ᴛ-ᴆɪᴇ̂̉ᴍ-ᴅᴀɴʜ
              1569257691581259836,    # 📊┃ᴋᴘɪ
              1465594322668884043]}   # 🟢┃ᴅᴀɴʜ-ꜱᴀ́ᴄʜ
+ROSTER_CHANNELS = {
+    "staff": 911559626942742528,     # danh-sach-doi-ngu
+    "taxi": 1581213459268374718,     # danh-sach-nhan-vien
+    "fdsa": 1465594322668884043,     # 🟢┃ᴅᴀɴʜ-ꜱᴀ́ᴄʜ
+}
+ATTENDANCE_CHANNELS = {
+    "staff": 858887908584325150,     # tong-ket-hang-ngay
+    "taxi": 1581270855680532532,     # diem-danh-lam-viec
+    "fdsa": 1569264754374082641,     # 💼┃ᴛᴏ̂̉ɴɢ-ᴋᴇ̂́ᴛ-ᴆɪᴇ̂̉ᴍ-ᴅᴀɴʜ
+}
 BAN_LANH_DAO_ROLE_ID = 1581241128244478073      # role Ban Lanh Dao (TAXI)
 FDSA_MANAGER_ROLE_ID = 1587520238147338240      # role Manager (FDSA)
 FDSA_BAN_LANH_DAO_ROLE_ID = 1455747900641382614  # Ban Lanh Dao Benh Vien (FDSA)
@@ -280,7 +290,7 @@ AI_FALLBACK_MODELS = [
         "gemini-3.5-flash-lite,gemini-3.6-flash"
     ).split(",") if m.strip()
 ]
-AI_PRIMARY_TIMEOUT = int(os.environ.get("AI_PRIMARY_TIMEOUT", "12"))
+AI_PRIMARY_TIMEOUT = int(os.environ.get("AI_PRIMARY_TIMEOUT", "15"))
 AI_FALLBACK_TIMEOUT = int(os.environ.get("AI_FALLBACK_TIMEOUT", "25"))
 AI_COOLDOWN_SEC = int(os.environ.get("AI_COOLDOWN_SEC", "300"))
 _MODEL_COOLDOWN = {}  # model -> unix timestamp het han tam nghi
@@ -641,10 +651,11 @@ async def slash_api_status(interaction: discord.Interaction):
 
 
 def _thinking_level_for(model, requested):
-    """Giu thinkingLevel o muc LOW cho dong 3.x de phan hoi nhanh."""
-    if "3." in model:
-        return "LOW"
-    return requested
+    """Ton trong muc thinking yeu cau (LOW cho chat thuong, MEDIUM cho lenh system-ai)."""
+    lvl = str(requested or "LOW").upper()
+    if lvl not in ("MINIMAL", "LOW", "MEDIUM", "HIGH"):
+        lvl = "LOW"
+    return lvl
 
 
 def _gemini_generate(system_text, contents, max_tokens=2048,
@@ -3470,6 +3481,307 @@ async def _apply_promotion(server_key, promo):
     return lines, all(ok for _label, ok, _note in results)
 
 
+def _strip_roster_prefixes(text):
+    """Bo tien to rank/nhom/bullet thuong gap tren bang danh sach nhan su."""
+    t = _norm_text(re.sub(r"<@!?\d+>", " ", text or ""))
+    t = re.sub(r"^[\-\*\•\d\.\)\|\:\s]+", "", t).strip()
+    changed = True
+    while changed:
+        changed = False
+        for prefix in (
+            "community advisor", "senior advisor", "chief advisor",
+            "helper is", "advisors", "advisor", "support", "helper",
+            "senior", "ctv", "qtv", "manager", "truong phong",
+            "pho phong", "nhan vien", "thuc tap",
+        ):
+            if t.startswith(prefix + " "):
+                t = t[len(prefix) + 1:].strip()
+                changed = True
+                break
+        if t.startswith("]"):
+            t = t[1:].strip()
+            changed = True
+    return t
+
+
+def _line_matches_person(line, candidates):
+    """Kiem tra 1 dong tren bang co khop voi bat ky ung vien ten/ID nao khong."""
+    raw = line or ""
+    raw_norm = _norm_text(raw)
+    if not raw_norm:
+        return False
+    stripped = _strip_roster_prefixes(raw)
+    for cand in candidates:
+        uid = cand.get("user_id")
+        if uid and re.search(rf"<@!?{re.escape(str(uid))}>", raw):
+            return True
+        cnorm = cand.get("norm") or ""
+        if not cnorm or len(cnorm) < 3:
+            continue
+        if stripped == cnorm or raw_norm == cnorm:
+            return True
+        # Truong hop dong co kem ghi chu dang "Support QTV]Khoi (nghi)" hoac "- Name: 0"
+        if re.search(rf"(?:^|\W){re.escape(cnorm)}(?:$|\W)", raw_norm):
+            # Tranh xoa nham tieu de muc (vd "Support Staff", "DANH SACH")
+            if not any(h in raw_norm for h in (
+                "danh sach", "tong ket", "chua diem danh", "khong lam viec",
+                "co phep", "nghi phep", "support staff", "helper staff",
+                "advisors staff", "ky ten", "cap nhat",
+            )):
+                return True
+    return False
+
+
+def _remove_name_from_roster_text(content, candidates):
+    """Xoa dong nhan su khoi noi dung tin nhan danh sach; tra (new_content, removed_lines)."""
+    lines = (content or "").split("\n")
+    out = []
+    removed = []
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        if _line_matches_person(ln, candidates):
+            removed.append(ln.strip())
+            # Bo dong "None" di kem ngay ben duoi tren bang STAFF
+            if i + 1 < len(lines) and lines[i + 1].strip() == "None":
+                i += 2
+            else:
+                i += 1
+            continue
+        out.append(ln)
+        i += 1
+    if not removed:
+        return content, []
+    new_content = "\n".join(out)
+    today = datetime.datetime.now(_VN_TZ).strftime("%d/%m/%Y")
+    new_content = re.sub(r"(Cập Nhật:\s*)\d{2}/\d{2}/\d{4}", r"\g<1>" + today, new_content, count=1)
+    new_content = re.sub(r"(TỔNG KẾT:\s*)\d{2}/\d{2}/\d{4}", r"\g<1>" + today, new_content, count=1)
+    return new_content, removed
+
+
+async def _remove_person_from_roster_board(guild, server_key, candidates):
+    """Tim va sua truc tiep tin nhan danh sach nhan su gan nhat (TUYET DOI KHONG gui tin moi)."""
+    cid = ROSTER_CHANNELS.get(server_key)
+    if not cid:
+        return False, "chưa cấu hình kênh danh sách cho server này"
+    channel = client.get_channel(cid)
+    if channel is None:
+        try:
+            channel = await client.fetch_channel(cid)
+        except discord.DiscordException as e:
+            return False, f"không mở được kênh danh sách ({e})"
+    foreign_match = None
+    try:
+        async for m in channel.history(limit=30):
+            txt = m.content or ""
+            if not txt:
+                continue
+            new_txt, removed = _remove_name_from_roster_text(txt, candidates)
+            if not removed:
+                continue
+            if m.author.id != client.user.id:
+                if foreign_match is None:
+                    foreign_match = m
+                continue
+            await m.edit(content=new_txt[:2000])
+            return True, f"đã sửa trực tiếp tin nhắn danh sách cũ (ID {m.id}, đã xoá: {', '.join(removed[:3])})"
+    except discord.DiscordException as e:
+        return False, f"lỗi khi sửa tin nhắn danh sách ({e})"
+    if foreign_match is not None:
+        aname = getattr(foreign_match.author, "display_name", "người khác")
+        return False, (
+            f"tin nhắn danh sách cũ chứa tên này (ID {foreign_match.id}) do {aname} đăng "
+            "nên Discord không cho bot sửa trực tiếp"
+        )
+    return False, "không thấy tên này trên tin nhắn danh sách gần nhất trong kênh"
+
+
+_ABSENT_HDR_KW = (
+    "chua diem danh", "khong diem danh", "khong lam viec",
+    "vang khong phep", "chua bao cao", "thieu diem danh",
+    "chua thay diem danh", "vang mat", "khong bao cao",
+)
+_EXCUSED_HDR_KW = (
+    "co phep", "nghi phep", "xin phep", "xin nghi", "vang co phep",
+)
+_WORKED_HDR_KW = (
+    "da diem danh", "co lam viec", "du dieu kien", "hoan thanh diem danh",
+)
+
+
+def _classify_attendance_header(line):
+    norm = _norm_text(line)
+    if not norm:
+        return None
+    if any(k in norm for k in _EXCUSED_HDR_KW):
+        return "excused"
+    if any(k in norm for k in _ABSENT_HDR_KW):
+        return "absent"
+    if any(k in norm for k in _WORKED_HDR_KW):
+        return "worked"
+    return None
+
+
+def _strip_target_from_inline_line(line, target):
+    """Go tag <@id> hoac ten cua 1 nguoi khoi dong chua nhieu nguoi; tra (new_line, changed)."""
+    orig = line
+    uid = target.get("user_id")
+    changed = False
+    if uid:
+        # Go <@id> va tuy chon "(Ten)" lien ke + dau phay/khoang trang thua
+        pat_uid = rf"(?:,\s*|\s*;\s*|\s+)?<@!?{re.escape(str(uid))}>(?:\s*\([^)]*\))?(?:\s*[,;])?"
+        new_l, n = re.subn(pat_uid, " ", line)
+        if n:
+            line = new_l
+            changed = True
+    cname = target.get("name") or ""
+    if not changed and cname:
+        # Thu go theo ten goc (khong phan biet hoa thuong)
+        pat_name = rf"(?:,\s*|\s*;\s*)?(?:@)?{re.escape(cname)}(?:\s*\([^)]*\))?(?:\s*[,;])?"
+        new_l, n = re.subn(pat_name, " ", line, flags=re.IGNORECASE)
+        if n:
+            line = new_l
+            changed = True
+    if not changed:
+        return orig, False
+    # Don dau phay/khoang trang thua sau dau ":" hoac dau dong
+    line = re.sub(r":\s*[,;]+\s*", ": ", line)
+    line = re.sub(r"\s{2,}", " ", line).strip(" ,;")
+    return line, True
+
+
+def _apply_mark_excused_to_text(content, targets, note=""):
+    """Go tag/ten cac nguoi co phep khoi muc vang/chua diem danh va ghi nhan co phep (KHONG tag <@id>).
+
+    Tra (new_content, changed_names).
+    """
+    lines = (content or "").split("\n")
+    section = "other"
+    out = []
+    changed_names = []
+    excused_insert_idx = None
+
+    for ln in lines:
+        hdr = _classify_attendance_header(ln)
+        if hdr is not None:
+            section = hdr
+            # Kiem tra xem tren cung dong header co liet ke tag/ten inline khong (VD: "Chua diem danh: <@1> <@2>")
+            if hdr == "absent" and (":" in ln or "<@" in ln):
+                cur = ln
+                for t in targets:
+                    cur, ch = _strip_target_from_inline_line(cur, t)
+                    if ch and t["name"] not in changed_names:
+                        changed_names.append(t["name"])
+                out.append(cur)
+                continue
+            out.append(ln)
+            if hdr == "excused":
+                excused_insert_idx = len(out)
+            continue
+
+        if section == "excused":
+            out.append(ln)
+            if ln.strip():
+                excused_insert_idx = len(out)
+            continue
+
+        # Chi go o muc absent, hoac dong bat ky co chua tag <@id> cua target (khong nam trong muc worked/excused)
+        if section in ("absent", "other"):
+            matched_targets = []
+            for t in targets:
+                uid = t.get("user_id")
+                has_uid = bool(uid and re.search(rf"<@!?{re.escape(str(uid))}>", ln))
+                has_name = bool(
+                    section == "absent"
+                    and t.get("norm")
+                    and re.search(rf"(?:^|\W){re.escape(t['norm'])}(?:$|\W)", _norm_text(ln))
+                )
+                if has_uid or has_name:
+                    matched_targets.append(t)
+            if matched_targets:
+                # Neu dong nay co nhieu tag khac hoac la dong gop nhieu nguoi thi chi go dung nguoi khop
+                other_mentions = re.findall(r"<@!?(\d+)>", ln)
+                matched_uids = {str(t["user_id"]) for t in matched_targets if t.get("user_id")}
+                remaining_mentions = [u for u in other_mentions if u not in matched_uids]
+                is_multi_inline = bool(remaining_mentions) or ("," in ln and len(ln.split(",")) > len(matched_targets))
+                if is_multi_inline:
+                    cur = ln
+                    for t in matched_targets:
+                        cur, ch = _strip_target_from_inline_line(cur, t)
+                        if ch and t["name"] not in changed_names:
+                            changed_names.append(t["name"])
+                    if cur.strip():
+                        out.append(cur)
+                else:
+                    # Ca dong la 1 bullet/muc rieng cua nguoi nay -> bo han dong do
+                    for t in matched_targets:
+                        if t["name"] not in changed_names:
+                            changed_names.append(t["name"])
+                continue
+        out.append(ln)
+
+    if not changed_names:
+        return content, []
+
+    # Bo sung ten (KHONG tag <@id>) vao muc Co phep neu chua co
+    existing_excused_norm = _norm_text("\n".join(out))
+    suffix = f" ({note})" if note else ""
+    to_add = [nm for nm in changed_names
+              if not (excused_insert_idx is not None and _norm_text(nm) in _norm_text("\n".join(out[max(0, excused_insert_idx - 5):excused_insert_idx + 2])))]
+    if to_add:
+        if excused_insert_idx is not None:
+            add_lines = [f"- {nm}{suffix}" for nm in to_add]
+            out[excused_insert_idx:excused_insert_idx] = add_lines
+        else:
+            joined = ", ".join(f"{nm}{suffix}" for nm in to_add)
+            if "nghi co phep (da cap nhat):" in existing_excused_norm:
+                out.append(f"- {joined}")
+            else:
+                out.append(f"\nNghỉ có phép (đã cập nhật): {joined}")
+
+    return "\n".join(out), changed_names
+
+
+async def _mark_excused_on_attendance_board(guild, server_key, targets, note=""):
+    """Sua truc tiep tin nhan tong ket diem danh gan nhat de go tag nguoi co phep (KHONG gui tin moi)."""
+    cid = ATTENDANCE_CHANNELS.get(server_key)
+    if not cid:
+        return False, "chưa cấu hình kênh tổng kết điểm danh cho server này"
+    channel = client.get_channel(cid)
+    if channel is None:
+        try:
+            channel = await client.fetch_channel(cid)
+        except discord.DiscordException as e:
+            return False, f"không mở được kênh điểm danh ({e})"
+    foreign_match = None
+    try:
+        async for m in channel.history(limit=25):
+            txt = m.content or ""
+            if not txt:
+                continue
+            new_txt, changed = _apply_mark_excused_to_text(txt, targets, note=note)
+            if not changed:
+                continue
+            if m.author.id != client.user.id:
+                if foreign_match is None:
+                    foreign_match = m
+                continue
+            await m.edit(content=new_txt[:2000])
+            return True, (
+                f"đã sửa trực tiếp tin điểm danh cũ (ID {m.id}), "
+                f"đã gỡ tag & chuyển sang có phép: {', '.join(changed)}"
+            )
+    except discord.DiscordException as e:
+        return False, f"lỗi khi sửa tin điểm danh ({e})"
+    if foreign_match is not None:
+        aname = getattr(foreign_match.author, "display_name", "người khác")
+        return False, (
+            f"tin nhắn điểm danh cũ (ID {foreign_match.id}) do {aname} đăng "
+            "nên Discord không cho bot sửa trực tiếp"
+        )
+    return False, "không thấy tag/tên các nhân sự này ở mục chưa điểm danh trong tin nhắn gần nhất"
+
+
 
 # Agent goi cong cu that trong system-ai (Bo chot 22/12/2026): system-ai
 # phai nhu dau vao chat truc tiep, API toan quyen chinh sua that, khong
@@ -3565,8 +3877,23 @@ AGENT_TOOLS = [{"functionDeclarations": [
                {"name": _S, "rank_or_group": _S, "kpi_or_days": _N},
                ["name"]),
     _tool_decl("remove_person",
-               "Xoa mot nhan su khoi data.json cua server hien tai.",
+               "Xoa mot nhan su khoi data.json VA tu dong sua truc tiep "
+               "tin nhan bang danh sach doi ngu/nhan vien cu tren Discord "
+               "(KHONG gui tin moi).",
                {"person": _S}, ["person"]),
+    _tool_decl("mark_excused",
+               "Bao CO PHEP / go tag cho 1 hoac nhieu nhan su: tu tim tin "
+               "nhan tong ket diem danh gan nhat cua server hien tai, go "
+               "tag <@id>/ten khoi muc chua diem danh/khong lam viec, "
+               "chuyen sang muc co phep bang cach SUA TRUC TIEP tin cu "
+               "(KHONG gui tin moi) va ghi vao data.json de luot 00:00 "
+               "khong ghi de nguoc. Dung tool nay khi lanh dao bao ai do "
+               "co phep hoac bo tag diem danh; TUYET DOI KHONG dung "
+               "set_figure cho viec bao co phep.",
+               {"people": {"type": "ARRAY", "items": _S},
+                "date": _S,
+                "note": _S},
+               ["people"]),
     _tool_decl("update_person_name",
                "Doi ten mot nhan su trong data.json cua server hien tai.",
                {"person": _S, "new_name": _S}, ["person", "new_name"]),
@@ -3715,7 +4042,9 @@ Nguyên tắc bắt buộc tại đây:
      + BẮT BUỘC gọi `read_message_full` trước để lấy đúng `message_id`, toàn bộ nội dung gốc (gồm cả `<@id>` nếu là tag) và kiểm tra `can_edit`.
      + Nếu `can_edit` là `true`: gọi `edit_message` (với đúng `message_id` và toàn bộ nội dung đã chỉnh) hoặc `edit_board_text` để SỬA TRỰC TIẾP tin cũ.
      + TUYỆT ĐỐI CẤM gọi `send_message` gửi tin mới thay thế khi lãnh đạo bảo sửa tin cũ! Nếu `can_edit` là `false` (tin cũ do người hoặc bot khác đăng), NÓI THẲNG ngay là Discord không cho bot sửa tin của tài khoản khác và hỏi có muốn đăng tin mới thay không.
-     + Khi lãnh đạo bảo bỏ tag / chỉnh số liệu / sửa danh sách: chỉ được nói "đã sửa / đã bỏ tag" sau khi công cụ sửa thật (`edit_message`, `edit_board_text`, `set_figure`...) trả về `ok: true`. Chỉ gọi tool đọc (`read_channel_recent`, `read_message_full`) KHÔNG phải là đã sửa!
+     + Khi lãnh đạo bảo bỏ tag / chỉnh số liệu / sửa danh sách: chỉ được nói "đã sửa / đã bỏ tag" sau khi công cụ sửa thật (`edit_message`, `edit_board_text`, `remove_person`, `mark_excused`, `set_figure`...) trả về `ok: true`. Chỉ gọi tool đọc (`read_channel_recent`, `read_message_full`) KHÔNG phải là đã sửa!
+     + Khi lãnh đạo bảo XOÁ nhân sự khỏi danh sách: gọi `remove_person` (sẽ tự xoá `data.json` và sửa trực tiếp tin nhắn bảng danh sách cũ trên Discord).
+     + Khi lãnh đạo bảo nhân sự CÓ PHÉP / bỏ tag trên đơn điểm danh: BẮT BUỘC gọi `mark_excused` (tuyệt đối KHÔNG gọi `set_figure` để giữ nguyên số). Nếu 1 tin nhắn giao nhiều việc (vừa xoá người, vừa báo có phép nhiều người), gọi ĐỦ tất cả các công cụ trong cùng một lượt!
 3. Khi lãnh đạo hỏi thông tin về bất kỳ chuyện gì diễn ra trong server (ai đã điểm danh, ai xin nghỉ, nội dung báo cáo, tin nhắn gần đây, nội quy, bài đăng trong mục/kênh/forum/thread...): CHỦ ĐỘNG di chuyển vào đúng mục/kênh/thread bằng `list_channels` -> `list_threads` / `read_channel_recent` / `read_pinned_messages` / `search_messages` để đọc tin nhắn thật rồi mới trả lời chính xác. Không đoán mò.
 4. Khi lãnh đạo dặn dò cách xử lý mới, thay đổi quy trình, thêm/bỏ luật, đổi cách nói chuyện, đổi cách tính hay bất kỳ chỉ đạo vận hành nào khác: BẮT BUỘC gọi `save_directive` hoặc `add_or_update_mechanism` để lưu lại ngay vào cấu hình (hoặc `remove_directive`/`delete_mechanism` nếu họ bảo bỏ luật cũ).
 5. Thiếu quyền hoặc không làm được gì phải NÓI THẲNG, KHÔNG LAN MAN: nếu công cụ trả lỗi thiếu quyền (hoặc cần kiểm tra trước), có thể gọi `check_bot_permissions` rồi báo thẳng trong 1-2 câu là thiếu đúng quyền gì / vướng gì, không vòng vo, không tự nhận đã làm xong khi chưa làm.
@@ -3728,60 +4057,70 @@ def _gemini_generate_tools(system_text, contents):
     models = _ordered_ai_models()
     last_error = None
     for model in models:
-        gen = {"maxOutputTokens": 2048}
-        if "helium" in model or "3." in model:
-            gen["thinkingConfig"] = {"thinkingLevel": _thinking_level_for(model, "LOW")}
-        body = json.dumps({
-            "systemInstruction": {"parts": [{"text": system_text}]},
-            "contents": contents,
-            "tools": AGENT_TOOLS,
-            "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
-            "generationConfig": gen,
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-            data=body, method="POST")
-        req.add_header("x-goog-api-key", GEMINI_KEY)
-        req.add_header("Content-Type", "application/json")
-        t0 = time.monotonic()
-        try:
-            with urllib.request.urlopen(req, timeout=_model_timeout(model)) as resp:
+        thinking_req = "MEDIUM"
+        for attempt in range(2):
+            gen = {"maxOutputTokens": 2048}
+            if "helium" in model or "3." in model:
+                gen["thinkingConfig"] = {
+                    "thinkingLevel": _thinking_level_for(model, thinking_req)
+                }
+            body = json.dumps({
+                "systemInstruction": {"parts": [{"text": system_text}]},
+                "contents": contents,
+                "tools": AGENT_TOOLS,
+                "toolConfig": {"functionCallingConfig": {"mode": "AUTO"}},
+                "generationConfig": gen,
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                data=body, method="POST")
+            req.add_header("x-goog-api-key", GEMINI_KEY)
+            req.add_header("Content-Type", "application/json")
+            t0 = time.monotonic()
+            try:
+                with urllib.request.urlopen(req, timeout=_model_timeout(model)) as resp:
+                    ms = (time.monotonic() - t0) * 1000
+                    rh = _extract_rate_headers(resp.headers)
+                    data = json.loads(resp.read().decode("utf-8"))
+                cand = data["candidates"][0]
+                content = cand.get("content") or {}
+                usage = data.get("usageMetadata", {})
+                if content.get("parts"):
+                    _MODEL_COOLDOWN.pop(model, None)
+                    _record_api_call(model, True, ms, http_code=200, usage=usage,
+                                     rate_headers=rh)
+                    print(f"Agent AI xong model={model} (thinking={thinking_req}): "
+                          f"finish={cand.get('finishReason')}", flush=True)
+                    return content
+                _record_api_call(model, False, ms, http_code=200,
+                                 error_text="Tra ve rong")
+                last_error = RuntimeError(f"{model} tra ve rong")
+                break
+            except urllib.error.HTTPError as e:
                 ms = (time.monotonic() - t0) * 1000
-                rh = _extract_rate_headers(resp.headers)
-                data = json.loads(resp.read().decode("utf-8"))
-            cand = data["candidates"][0]
-            content = cand.get("content") or {}
-            usage = data.get("usageMetadata", {})
-            if content.get("parts"):
-                _MODEL_COOLDOWN.pop(model, None)
-                _record_api_call(model, True, ms, http_code=200, usage=usage,
-                                 rate_headers=rh)
-                print(f"Agent AI xong model={model}: "
-                      f"finish={cand.get('finishReason')}", flush=True)
-                return content
-            _record_api_call(model, False, ms, http_code=200,
-                             error_text="Tra ve rong")
-            last_error = RuntimeError(f"{model} tra ve rong")
-        except urllib.error.HTTPError as e:
-            ms = (time.monotonic() - t0) * 1000
-            err_txt = e.read().decode("utf-8", "replace")[:300]
-            _record_api_call(model, False, ms, http_code=e.code,
-                             error_text=err_txt,
-                             rate_headers=_extract_rate_headers(e.headers))
-            print(f"Loi agent AI {model} HTTP {e.code}: {err_txt}",
-                  flush=True)
-            if e.code in (429, 500, 502, 503, 504):
+                err_txt = e.read().decode("utf-8", "replace")[:300]
+                if e.code == 400 and attempt == 0 and "thinking" in err_txt.lower():
+                    thinking_req = "LOW"
+                    continue
+                _record_api_call(model, False, ms, http_code=e.code,
+                                 error_text=err_txt,
+                                 rate_headers=_extract_rate_headers(e.headers))
+                print(f"Loi agent AI {model} HTTP {e.code}: {err_txt}",
+                      flush=True)
+                if e.code in (429, 500, 502, 503, 504):
+                    _mark_model_slow(model)
+                last_error = e
+                break
+            except Exception as e:
+                ms = (time.monotonic() - t0) * 1000
+                _record_api_call(model, False, ms, http_code=0,
+                                 error_text=f"{type(e).__name__}: {e}",
+                                 is_timeout=isinstance(e, TimeoutError) or "timed out" in str(e).lower())
+                print(f"Loi agent AI {model}: {type(e).__name__}: {e}",
+                      flush=True)
                 _mark_model_slow(model)
-            last_error = e
-        except Exception as e:
-            ms = (time.monotonic() - t0) * 1000
-            _record_api_call(model, False, ms, http_code=0,
-                             error_text=f"{type(e).__name__}: {e}",
-                             is_timeout=isinstance(e, TimeoutError) or "timed out" in str(e).lower())
-            print(f"Loi agent AI {model}: {type(e).__name__}: {e}",
-                  flush=True)
-            _mark_model_slow(model)
-            last_error = e
+                last_error = e
+                break
     raise last_error or RuntimeError("Khong model AI nao tra loi duoc")
 
 
@@ -4326,17 +4665,119 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             q = str(args.get("person") or "").strip()
             if not q:
                 return _tool_err("thiếu tên nhân sự cần xoá")
+            matched_name_box = [None]
             def _mut_rm(data):
                 people = (data.get(server_key) or {}).get("people") or []
                 target = _match_person(people, _norm_text(q))
                 if target is None:
-                    return False, f"không tìm thấy \"{q}\" trong dữ liệu"
+                    return False, f"không thấy \"{q}\" trong data.json (có thể đã xoá trước đó)"
+                matched_name_box[0] = target["name"]
                 people.remove(target)
-                return True, f"đã xoá {target['name']} khỏi dữ liệu"
-            ok, detail = await asyncio.to_thread(
+                return True, f"đã xoá {target['name']} khỏi data.json"
+            data_ok, data_detail = await asyncio.to_thread(
                 _github_mutate_data, _mut_rm,
                 f"Remove {server_key} person {q} (system-ai)")
-            return _tool_ok(detail) if ok else _tool_err(detail)
+            # Luon thu sua truc tiep tin nhan bang danh sach cu tren Discord (ke ca khi da xoa khoi data.json truoc do)
+            cand_names = []
+            for nm in (matched_name_box[0], q, _strip_roster_prefixes(q)):
+                if nm and _norm_text(nm) not in {_norm_text(x) for x in cand_names}:
+                    cand_names.append(nm)
+            mem_obj, _ = await _resolve_member(guild, matched_name_box[0] or q)
+            candidates = [{"name": nm, "norm": _norm_text(nm),
+                           "user_id": str(mem_obj.id) if mem_obj else None}
+                          for nm in cand_names]
+            board_ok, board_detail = await _remove_person_from_roster_board(
+                guild, server_key, candidates)
+            board_tag = board_detail if board_ok else f"[CHƯA SỬA ĐƯỢC TIN NHẮN DISCORD: {board_detail}]"
+            full_detail = f"dữ liệu: {data_detail}; bảng danh sách Discord: {board_tag}"
+            if not board_ok and turn_counts is not None:
+                turn_counts["partial_board_fail"] = turn_counts.get("partial_board_fail", 0) + 1
+            if data_ok or board_ok:
+                res = _tool_ok(full_detail)
+                if not board_ok:
+                    res["board_failed"] = True
+                return res
+            return _tool_err(full_detail)
+        if name == "mark_excused":
+            raw_people = args.get("people") or []
+            if isinstance(raw_people, str):
+                raw_people = [p.strip() for p in re.split(r"[,;\n]+", raw_people) if p.strip()]
+            raw_people = [str(p).strip() for p in raw_people if str(p).strip()]
+            if not raw_people:
+                return _tool_err("thiếu danh sách nhân sự báo có phép")
+            today_str = str(args.get("date") or "").strip() or datetime.datetime.now(_VN_TZ).strftime("%d/%m/%Y")
+            note = str(args.get("note") or "").strip()[:120]
+            data_snap = await asyncio.to_thread(_load_bot_data)
+            srv_people = ((data_snap or {}).get(server_key) or {}).get("people", [])
+            targets = []
+            for raw_p in raw_people[:15]:
+                matched_p = _match_person(srv_people, _norm_text(raw_p)) if srv_people else None
+                canon_name = matched_p["name"] if matched_p else raw_p
+                mem_obj, _ = await _resolve_member(guild, raw_p)
+                if mem_obj is None and canon_name != raw_p:
+                    mem_obj, _ = await _resolve_member(guild, canon_name)
+                targets.append({
+                    "name": canon_name,
+                    "norm": _norm_text(canon_name),
+                    "user_id": str(mem_obj.id) if mem_obj else None,
+                })
+            board_ok, board_detail = await _mark_excused_on_attendance_board(
+                guild, server_key, targets, note=note)
+            now_stamp = datetime.datetime.now(_VN_TZ).strftime("%Y-%m-%d %H:%M")
+            def _mut_excused(data):
+                srv = data.setdefault(server_key, {
+                    "server": server_key.upper(),
+                    "data_through": today_str,
+                    "people": [],
+                })
+                ov = srv.setdefault("excused_overrides", [])
+                added = []
+                for t in targets:
+                    entry = {
+                        "date": today_str,
+                        "person": t["name"],
+                        "note": note or "Có phép (lãnh đạo báo qua system-ai)",
+                        "updated_at": now_stamp,
+                    }
+                    # Cap nhat neu da co cung ngay + nguoi
+                    existing = next(
+                        (x for x in ov if x.get("date") == today_str
+                         and _norm_text(x.get("person")) == t["norm"]),
+                        None)
+                    if existing is not None:
+                        existing.update(entry)
+                    else:
+                        ov.append(entry)
+                    added.append(t["name"])
+                    # Dong bo last_attendance neu server co muc nay (vd TAXI)
+                    la = srv.get("last_attendance")
+                    if isinstance(la, dict):
+                        nw = la.get("not_worked")
+                        if isinstance(nw, list):
+                            la["not_worked"] = [
+                                x for x in nw if _norm_text(x) != t["norm"]
+                            ]
+                        lv = la.setdefault("leave", [])
+                        if isinstance(lv, list) and not any(
+                            _norm_text(x) == t["norm"] for x in lv
+                        ):
+                            lv.append(t["name"])
+                if len(ov) > 80:
+                    srv["excused_overrides"] = ov[-80:]
+                return True, f"đã lưu có phép ngày {today_str} vào data.json cho: {', '.join(added)}"
+            data_ok, data_detail = await asyncio.to_thread(
+                _github_mutate_data, _mut_excused,
+                f"Mark excused {server_key} ({', '.join(t['name'] for t in targets)}) (system-ai)")
+            board_tag = board_detail if board_ok else f"[CHƯA SỬA ĐƯỢC TIN NHẮN DISCORD: {board_detail}]"
+            full_detail = f"bảng điểm danh Discord: {board_tag}; dữ liệu: {data_detail}"
+            if not board_ok and turn_counts is not None:
+                turn_counts["partial_board_fail"] = turn_counts.get("partial_board_fail", 0) + 1
+            if board_ok or data_ok:
+                res = _tool_ok(full_detail)
+                if not board_ok:
+                    res["board_failed"] = True
+                return res
+            return _tool_err(full_detail)
         if name == "update_person_name":
             q = str(args.get("person") or "").strip()
             new_name = str(args.get("new_name") or "").strip()
@@ -4453,6 +4894,12 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
             if item is None:
                 return _tool_err("số mới không hợp lệ hoặc người này "
                                  "chưa có số hiện tại trong dữ liệu")
+            if item["old_value"] == item["new_value"]:
+                return _tool_err(
+                    f"{item['label']} của {item['person']} vốn đang là "
+                    f"{item['old_value']} {item['unit']} rồi (không có thay đổi nào). "
+                    "Nếu lãnh đạo muốn báo có phép / gỡ tag điểm danh thì hãy dùng công cụ mark_excused."
+                )
             fix = _wrap_fix(server_key, [item])
             data_ok, data_note = await asyncio.to_thread(
                 _github_update_data, fix)
@@ -5161,6 +5608,8 @@ async def _agent_reply(message, server_key, channel_label="system-ai",
                     if result.get("ok"):
                         if cname not in _READ_ONLY_TOOLS:
                             _agent_write_ok = True
+                            if result.get("board_failed"):
+                                failed_write_details.append(f"{cname}: {result.get('detail')}")
                     elif cname not in _READ_ONLY_TOOLS:
                         failed_write_details.append(f"{cname}: {result.get('detail')}")
                     tool_details.append(
@@ -5306,11 +5755,13 @@ async def on_message(message):
                 if not agent_meta.get("queued_muse"):
                     summary_txt = ("; ".join(agent_meta.get("tools_used") or [])
                                    or reply)[:380]
+                    has_failed_writes = bool(agent_meta.get("failed_writes"))
+                    fully_done = bool(agent_tool_ok) and not has_failed_writes
                     asyncio.create_task(_auto_handoff_system_ai(
                         message, server_key,
-                        staff_bot_done=bool(agent_tool_ok),
+                        staff_bot_done=fully_done,
                         staff_bot_summary=summary_txt,
-                        needs_discord_reply=False))
+                        needs_discord_reply=has_failed_writes))
                 return
 
             # Du phong deterministic khi AI loi/het quota
