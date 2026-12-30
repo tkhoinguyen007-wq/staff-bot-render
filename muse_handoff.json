@@ -79,6 +79,22 @@
       "needs_discord_reply": false,
       "status": "pending",
       "muse_note": ""
+    },
+    {
+      "id": "mh-20261231-023404-8748",
+      "server": "staff",
+      "guild_id": "839068579558457354",
+      "kind": "system_ai_sync",
+      "instruction": "cập nhật điểm danh hằng ngày 30/12 xoá warnning QTV Khoi , hatsune miku , Vu Viet Duc",
+      "requested_by": "[QTV]Khoi",
+      "channel_id": "1572937441453539338",
+      "message_id": "1587916665788698748",
+      "created_at": "2026-12-31 02:34",
+      "staff_bot_done": false,
+      "staff_bot_summary": "remove_person: không tìm thấy \"QTV]Khoi\" trong dữ liệu",
+      "needs_discord_reply": false,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
