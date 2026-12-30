@@ -7,6 +7,7 @@ import asyncio
 import datetime
 import difflib
 import base64
+import io
 import json
 import os
 import re
@@ -3801,9 +3802,25 @@ _S = {"type": "STRING"}
 _N = {"type": "NUMBER"}
 AGENT_TOOLS = [{"functionDeclarations": [
     _tool_decl("send_message",
-               "Gui tin nhan that vao mot kenh text trong cung server.",
-               {"channel_name_or_id": _S, "content": _S},
-               ["channel_name_or_id", "content"]),
+               "Gui tin nhan that vao mot kenh text trong cung server. "
+               "Neu lanh dao gui kem anh va muon dang anh that (khong dan link), "
+               "dat attach_latest_image=true.",
+               {"channel_name_or_id": _S, "content": _S,
+                "attach_latest_image": {"type": "BOOLEAN"},
+                "source_message_id": _S},
+               ["channel_name_or_id"]),
+    _tool_decl("attach_image_to_message",
+               "Tai truc tiep file anh/tep tu tin nhan lanh dao vua gui (hoac "
+               "tin gan nhat co anh trong kenh hien tai) va gan DANG FILE ANH "
+               "THAT (khong phai link URL) truc tiep vao mot tin nhan cu cua "
+               "bot (vd bang danh sach doi ngu, kpi, thong bao). Tu dong go "
+               "cac link cdn.discordapp.com thua khoi noi dung text neu co. "
+               "mode: 'replace' (mac dinh, thay/gan anh vao tin cu), 'append' "
+               "(giu anh cu + them anh moi), 'send_new' (chi khi muon gui tin moi).",
+               {"channel": _S, "message_id": _S, "match_text": _S,
+                "source_message_id": _S, "mode": _S, "new_content": _S,
+                "strip_urls": {"type": "BOOLEAN"}},
+               ["channel"]),
     _tool_decl("edit_message",
                "Sua mot tin nhan da gui cua bot trong mot kenh: co the truyen "
                "message_id hoac match_text de tim tin gan nhat cua bot.",
@@ -4046,6 +4063,7 @@ Nguyên tắc bắt buộc tại đây:
      + Khi lãnh đạo bảo bỏ tag / chỉnh số liệu / sửa danh sách: chỉ được nói "đã sửa / đã bỏ tag" sau khi công cụ sửa thật (`edit_message`, `edit_board_text`, `remove_person`, `mark_excused`, `set_figure`...) trả về `ok: true`. Chỉ gọi tool đọc (`read_channel_recent`, `read_message_full`) KHÔNG phải là đã sửa!
      + Khi lãnh đạo bảo XOÁ nhân sự khỏi danh sách: gọi `remove_person` (sẽ tự xoá `data.json` và sửa trực tiếp tin nhắn bảng danh sách cũ trên Discord).
      + Khi lãnh đạo bảo nhân sự CÓ PHÉP / bỏ tag trên đơn điểm danh: BẮT BUỘC gọi `mark_excused` (tuyệt đối KHÔNG gọi `set_figure` để giữ nguyên số). Nếu 1 tin nhắn giao nhiều việc (vừa xoá người, vừa báo có phép nhiều người), gọi ĐỦ tất cả các công cụ trong cùng một lượt!
+     + Khi lãnh đạo gửi ảnh/file (trong tin nhắn hiện tại hoặc tin ngay trước đó) và yêu cầu thêm/gắn ảnh vào bảng danh sách hoặc tin nhắn cũ: BẮT BUỘC gọi `attach_image_to_message` để tải và gắn FILE ẢNH THẬT trực tiếp vào tin nhắn cũ (TUYỆT ĐỐI KHÔNG dán link `cdn.discordapp.com` vào text và KHÔNG bao giờ nói Discord API không cho lấy ảnh — bot làm được hoàn toàn!). Nếu lãnh đạo muốn đăng ảnh thành tin mới ở kênh khác, gọi `send_message` với `attach_latest_image: true`.
 3. Khi lãnh đạo hỏi thông tin về bất kỳ chuyện gì diễn ra trong server (ai đã điểm danh, ai xin nghỉ, nội dung báo cáo, tin nhắn gần đây, nội quy, bài đăng trong mục/kênh/forum/thread...): CHỦ ĐỘNG di chuyển vào đúng mục/kênh/thread bằng `list_channels` -> `list_threads` / `read_channel_recent` / `read_pinned_messages` / `search_messages` để đọc tin nhắn thật rồi mới trả lời chính xác. Không đoán mò.
 4. Khi lãnh đạo dặn dò cách xử lý mới, thay đổi quy trình, thêm/bỏ luật, đổi cách nói chuyện, đổi cách tính hay bất kỳ chỉ đạo vận hành nào khác: BẮT BUỘC gọi `save_directive` hoặc `add_or_update_mechanism` để lưu lại ngay vào cấu hình (hoặc `remove_directive`/`delete_mechanism` nếu họ bảo bỏ luật cũ).
 5. Thiếu quyền hoặc không làm được gì phải NÓI THẲNG, KHÔNG LAN MAN: nếu công cụ trả lỗi thiếu quyền (hoặc cần kiểm tra trước), có thể gọi `check_bot_permissions` rồi báo thẳng trong 1-2 câu là thiếu đúng quyền gì / vướng gì, không vòng vo, không tự nhận đã làm xong khi chưa làm.
@@ -4205,6 +4223,99 @@ def _find_category(guild, query):
     if scored and scored[0][0] >= 0.55:
         return scored[0][1], []
     return None, [c for _, c in scored[:5]]
+
+
+_DISCORD_CDN_URL_RE = re.compile(
+    r"https?://(?:cdn\.discordapp\.com|media\.discordapp\.net)/attachments/\S+",
+    re.IGNORECASE,
+)
+
+
+def _strip_discord_cdn_urls(text):
+    """Go cac link anh cdn.discordapp.com / media.discordapp.net bi dan vao text."""
+    if not text:
+        return ""
+    lines = text.split("\n")
+    out = []
+    for ln in lines:
+        cleaned = _DISCORD_CDN_URL_RE.sub("", ln).strip()
+        # Neu ca dong chi la link anh (hoac link boc trong <...>) thi bo han dong do
+        if _DISCORD_CDN_URL_RE.search(ln) and cleaned in ("", "<>", "()", "[]"):
+            continue
+        out.append(_DISCORD_CDN_URL_RE.sub("", ln).rstrip() if _DISCORD_CDN_URL_RE.search(ln) else ln)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+async def _find_recent_attachments(message, source_message_id=None):
+    """Tim danh sach discord.Attachment tu tin hien tai, tin reply, hoac tin gan nhat co anh trong kenh."""
+    sid = _channel_id_in_text(str(source_message_id or ""))
+    if sid:
+        try:
+            src = await message.channel.fetch_message(sid)
+            if getattr(src, "attachments", None):
+                return list(src.attachments), src.id
+        except discord.DiscordException:
+            pass
+    if getattr(message, "attachments", None):
+        return list(message.attachments), message.id
+    ref = getattr(message, "reference", None)
+    if ref is not None:
+        resolved = getattr(ref, "resolved", None)
+        if resolved is None and getattr(ref, "message_id", None):
+            try:
+                resolved = await message.channel.fetch_message(ref.message_id)
+            except discord.DiscordException:
+                resolved = None
+        if resolved is not None and getattr(resolved, "attachments", None):
+            return list(resolved.attachments), resolved.id
+    # Quet 15 tin nhan gan nhat trong kenh hien tai (uu tien tin co file anh)
+    fallback_atts = None
+    try:
+        async for m in message.channel.history(limit=15):
+            atts = list(getattr(m, "attachments", None) or [])
+            if not atts:
+                continue
+            if not getattr(m.author, "bot", False):
+                return atts, m.id
+            if fallback_atts is None:
+                fallback_atts = (atts, m.id)
+    except discord.DiscordException:
+        pass
+    if fallback_atts is not None:
+        return fallback_atts
+    return [], None
+
+
+async def _download_discord_files(attachments, max_files=4, max_bytes=24 * 1024 * 1024):
+    """Tai bytes cua discord.Attachment thanh list[discord.File] san sang upload/edit."""
+    files = []
+    names = []
+    for att in (attachments or [])[:max_files]:
+        size = getattr(att, "size", 0) or 0
+        if size > max_bytes:
+            continue
+        raw = await att.read()
+        fname = getattr(att, "filename", None) or "image.png"
+        files.append(discord.File(io.BytesIO(raw), filename=fname))
+        names.append(fname)
+    return files, names
+
+
+def _resolve_board_channel_arg(raw_arg, server_key):
+    norm = _norm_text(str(raw_arg or ""))
+    if norm in ("danh sach", "danh_sach", "danh sach doi ngu", "danh sach nhan vien", "roster"):
+        cid = ROSTER_CHANNELS.get(server_key)
+        if cid:
+            return str(cid)
+    if norm in ("diem danh", "diem_danh", "tong ket hang ngay", "diem danh lam viec", "attendance"):
+        cid = ATTENDANCE_CHANNELS.get(server_key)
+        if cid:
+            return str(cid)
+    if norm in ("kpi", "kpi doi ngu", "kpi taxi"):
+        cid = KPI_CHANNELS.get(server_key)
+        if cid:
+            return str(cid)
+    return raw_arg
 
 
 async def _tool_channel(guild, query):
@@ -4435,19 +4546,29 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                     "BỊ CHẶN: Lãnh đạo yêu cầu SỬA tin cũ / bảng / danh sách, "
                     "CẤM gọi send_message gửi tin nhắn mới thay thế! Hãy dùng "
                     "read_message_full để lấy đúng message_id rồi dùng edit_message "
-                    "hoặc edit_board_text; nếu can_edit=false thì báo thẳng cho "
+                    "hoặc edit_board_text (hoặc attach_image_to_message nếu gắn ảnh vào tin cũ); "
+                    "nếu can_edit=false thì báo thẳng cho "
                     "lãnh đạo biết tin cũ do tài khoản khác đăng nên Discord không cho sửa.")
             qerr = _check_anti_raid_quota(gid, "send_message", turn_counts)
             if qerr:
                 return _tool_err(qerr)
             channel, err = await _tool_channel(
-                guild, args.get("channel_name_or_id"))
+                guild, _resolve_board_channel_arg(args.get("channel_name_or_id"), server_key))
             if channel is None:
                 return _tool_err(err)
             content = str(args.get("content") or "").strip()
-            if not content:
+            want_img = bool(args.get("attach_latest_image"))
+            files, fnames = [], []
+            if want_img:
+                atts, _src_id = await _find_recent_attachments(
+                    message, args.get("source_message_id"))
+                if not atts:
+                    return _tool_err("không tìm thấy file ảnh nào trong tin nhắn gần đây để đính kèm")
+                files, fnames = await _download_discord_files(atts)
+                content = _strip_discord_cdn_urls(content)
+            if not content and not files:
                 return _tool_err("nội dung gửi trống")
-            if _is_malicious_raid_request(content):
+            if content and _is_malicious_raid_request(content):
                 return _tool_err("nội dung mang tính spam/raid/phá server nên bị chặn")
             mass_pings = len(re.findall(r"@(?:everyone|here)\b", content, re.I))
             if mass_pings > 1:
@@ -4456,9 +4577,79 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                 perr = _check_anti_raid_quota(gid, "everyone_ping", turn_counts)
                 if perr:
                     return _tool_err(perr)
+            if files:
+                sent = await channel.send(
+                    content=(content[:2000] if content else None),
+                    files=files)
+                return _tool_ok(
+                    f"đã gửi vào kênh #{channel.name} (tin ID {sent.id}) "
+                    f"kèm {len(files)} file ảnh thật ({', '.join(fnames)})"
+                    + (f" và nội dung: \"{content[:200]}\"" if content else ""))
             sent = await channel.send(content[:2000])
             return _tool_ok(f"đã gửi vào kênh #{channel.name} "
                             f"(tin ID {sent.id}) nội dung: \"{content}\"")
+        if name == "attach_image_to_message":
+            channel, err = await _tool_channel(
+                guild, _resolve_board_channel_arg(args.get("channel"), server_key))
+            if channel is None:
+                return _tool_err(err)
+            atts, src_id = await _find_recent_attachments(
+                message, args.get("source_message_id"))
+            if not atts:
+                return _tool_err(
+                    "không tìm thấy file ảnh nào trong tin nhắn hiện tại hoặc 15 tin gần nhất của kênh này")
+            files, fnames = await _download_discord_files(atts)
+            if not files:
+                return _tool_err("không tải được file ảnh (file quá lớn >24MB hoặc lỗi đọc file)")
+            mode = str(args.get("mode") or "replace").strip().lower()
+            if mode == "send_new":
+                if _is_edit_only_user_request(getattr(message, "content", "")):
+                    mode = "replace"
+                else:
+                    new_c = _strip_discord_cdn_urls(str(args.get("new_content") or "").strip())
+                    sent = await channel.send(
+                        content=(new_c[:2000] if new_c else None),
+                        files=files)
+                    return _tool_ok(
+                        f"đã gửi tin mới (ID {sent.id}) kèm {len(files)} file ảnh thật "
+                        f"({', '.join(fnames)}) vào #{channel.name}")
+            mid = _channel_id_in_text(str(args.get("message_id") or ""))
+            target_msg = None
+            if mid:
+                try:
+                    target_msg = await channel.fetch_message(mid)
+                except discord.DiscordException as e:
+                    return _tool_err(f"không mở được tin nhắn {mid}: {e}")
+                if target_msg.author.id != client.user.id:
+                    return _tool_err(
+                        f"tin nhắn ID {mid} do {getattr(target_msg.author, 'display_name', 'người khác')} "
+                        "đăng nên Discord chỉ cho sửa tin nhắn do chính bot gửi")
+            else:
+                needle = str(args.get("match_text") or "").strip()
+                async for m in channel.history(limit=50):
+                    if m.author.id != client.user.id:
+                        continue
+                    if not needle or needle.lower() in (m.content or "").lower():
+                        target_msg = m
+                        break
+            if target_msg is None:
+                return _tool_err(f"không tìm thấy tin nhắn nào của bot ở #{channel.name} để gắn ảnh")
+            strip_urls = True if args.get("strip_urls") is None else bool(args.get("strip_urls"))
+            base_content = (
+                str(args.get("new_content")).strip()
+                if args.get("new_content") is not None and str(args.get("new_content")).strip()
+                else (target_msg.content or "")
+            )
+            if strip_urls:
+                base_content = _strip_discord_cdn_urls(base_content)
+            new_atts = (list(target_msg.attachments) + files) if mode == "append" else files
+            await target_msg.edit(
+                content=(base_content[:2000] if base_content else None),
+                attachments=new_atts)
+            return _tool_ok(
+                f"đã gắn trực tiếp {len(files)} file ảnh thật ({', '.join(fnames)}, từ tin ID {src_id}) "
+                f"vào tin nhắn cũ ID {target_msg.id} ở #{channel.name}"
+                + (" và đã dọn sạch link URL ảnh thừa trong text" if strip_urls else ""))
         if name == "edit_message":
             channel, err = await _tool_channel(guild, args.get("channel"))
             if channel is None:
@@ -5600,12 +5791,17 @@ async def _agent_reply(message, server_key, channel_label="system-ai",
     history = []
     try:
         async for m in message.channel.history(limit=8):
-            if m.id == message.id or not m.content:
+            m_atts = list(getattr(m, "attachments", None) or [])
+            if m.id == message.id or (not m.content and not m_atts):
                 continue
             role = "model" if m.author.id == client.user.id else "user"
             prefix = "" if role == "model" else f"[{m.author.display_name}]: "
+            att_note = ""
+            if m_atts:
+                anames = ", ".join(getattr(a, "filename", "file") for a in m_atts[:4])
+                att_note = f" [Đính kèm file/ảnh (source_message_id={m.id}): {anames}]"
             history.append({"role": role,
-                            "parts": [{"text": prefix + m.content[:800]}]})
+                            "parts": [{"text": prefix + (m.content or "")[:800] + att_note}]})
     except discord.DiscordException:
         pass
     history.reverse()
@@ -5615,6 +5811,11 @@ async def _agent_reply(message, server_key, channel_label="system-ai",
         author_roles = [r.name for r in message.author.roles
                         if not r.is_default()][:6]
     role_info = f" (role: {', '.join(author_roles)})" if author_roles else ""
+    cur_atts = list(getattr(message, "attachments", None) or [])
+    cur_att_ctx = ""
+    if cur_atts:
+        cnames = ", ".join(getattr(a, "filename", "file") for a in cur_atts[:4])
+        cur_att_ctx = f"[Tin nhắn này đính kèm {len(cur_atts)} file/ảnh thật (source_message_id={message.id}): {cnames}] "
     key_chs = (
         f"[ID kênh bảng của server này — dùng thẳng không cần list_channels: "
         f"danh_sach={ROSTER_CHANNELS.get(server_key)}, "
@@ -5624,6 +5825,7 @@ async def _agent_reply(message, server_key, channel_label="system-ai",
     context = (f"[Server hiện tại: {guild_name}] "
                f"[Kênh hiện tại: {channel_label}] "
                f"{key_chs}"
+               f"{cur_att_ctx}"
                f"[Người ra lệnh (role quản lí/cấp cao): {message.author.display_name}{role_info}] ")
     contents = history + [{"role": "user", "parts": [
         {"text": context + message.content[:2000]}]}]
