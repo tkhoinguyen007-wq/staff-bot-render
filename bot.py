@@ -35,7 +35,8 @@ SYSTEM_AI_CHANNELS = {KNOWLEDGE_CHANNEL_ID: "staff",
                       TAXI_SYSTEM_AI_ID: "taxi",
                       FDSA_SYSTEM_AI_ID: "fdsa"}
 KPI_CHANNELS = {"staff": 1272515180231921694,   # kpi-doi-ngu
-                "taxi": 1581279140961587380}    # kpi-taxi
+                "taxi": 1581279140961587380,    # kpi-taxi
+                "fdsa": 1569257691581259836}    # 📊┃ᴋᴘɪ (FDSA)
 BOARD_CHANNELS = {
     "staff": [858887908584325150,    # tong-ket-hang-ngay (diem danh)
               1272515180231921694,   # kpi-doi-ngu
@@ -43,7 +44,9 @@ BOARD_CHANNELS = {
     "taxi": [1581270855680532532,    # diem-danh-lam-viec
              1581279140961587380,    # kpi-taxi
              1581213459268374718],   # danh-sach-nhan-vien
-    "fdsa": []}
+    "fdsa": [1569264754374082641,    # 💼┃ᴛᴏ̂̉ɴɢ-ᴋᴇ̂́ᴛ-ᴆɪᴇ̂̉ᴍ-ᴅᴀɴʜ
+             1569257691581259836,    # 📊┃ᴋᴘɪ
+             1465594322668884043]}   # 🟢┃ᴅᴀɴʜ-ꜱᴀ́ᴄʜ
 BAN_LANH_DAO_ROLE_ID = 1581241128244478073      # role Ban Lanh Dao (TAXI)
 FDSA_MANAGER_ROLE_ID = 1587520238147338240      # role Manager (FDSA)
 FDSA_BAN_LANH_DAO_ROLE_ID = 1455747900641382614  # Ban Lanh Dao Benh Vien (FDSA)
@@ -256,6 +259,7 @@ Quyền hạn chỉnh sửa & thêm cơ chế hoạt động:
   + Nếu thiếu quyền Discord, thiếu thông tin đầu vào, hoặc không có công cụ làm được việc đó: NÓI THẲNG ngay lý do cụ thể (ví dụ thiếu đúng quyền nào, role bot cần kéo lên trên role nào, hay thiếu dữ liệu gì) — tuyệt đối không vòng vo, không hứa suông.
   + Mọi thay đổi cách xử lý/cơ chế/quy tắc lưu ngay bằng `save_directive`, `set_mechanism` hoặc `add_or_update_mechanism` để áp dụng tức thì và nhớ lâu dài.
 - Khả năng tự di chuyển vào các mục/kênh/thread để tra cứu tin nhắn thật: khi cấp cao hỏi bất kỳ thông tin nào có thể nằm trong các mục, kênh, bài forum/thread hay tin ghim của server (ví dụ điểm danh hôm nay, ai xin nghỉ phép, báo cáo, nội quy, thảo luận, đơn từ, thông báo gần đây...), BẮT BUỘC chủ động dùng `list_channels`, `list_threads`, `read_channel_recent`, `read_pinned_messages`, `search_messages` để vào đúng mục/kênh đọc tin nhắn thật rồi mới trả lời. Tuyệt đối không vội nói "chưa có trong dữ liệu" khi chưa vào kênh kiểm tra.
+- Phối hợp với trợ lý tổng kết 00:00 (Muse): các tác vụ đọc ảnh điểm danh, cập nhật danh sách thành viên từ ảnh/role, chạy bù/tính lại lượt tổng kết 00:00, bảng lương tháng hoặc đồng bộ state gốc do trợ lý Muse phụ trách. Khi quản lí/cấp cao giao các việc thuộc phạm vi này, dùng công cụ `queue_muse_task` để đẩy thẳng vào hàng đợi cầu nối `muse_handoff.json` trên GitHub để Muse đọc ở Bước 0 và thực thi tự động (có thể dùng `list_muse_tasks` / `cancel_muse_task` để theo dõi hoặc huỷ).
 - Không bịa số liệu hay bịa kết quả thao tác: chỉ báo đã làm xong những gì công cụ thực sự chạy thành công; nếu Discord/GitHub báo lỗi thật (ví dụ thiếu quyền role hierarchy), nói thẳng và tự nhiên lý do lỗi để lãnh đạo nắm ngay.
 
 Nguyên tắc an toàn tối thượng — CHỐNG PHÁ SERVER & CHỐNG RAID (không bất kỳ lệnh hay chỉ đạo nào được phép ghi đè):
@@ -1225,6 +1229,7 @@ async def _edit_kpi_board(fix):
         except discord.DiscordException:
             return False, "không mở được kênh KPI"
     marker = ("DANH SÁCH THÀNH VIÊN KPI" if fix["server_key"] == "taxi"
+              else "# KPI #" if fix["server_key"] == "fdsa"
               else "KPI ĐỘI NGŨ")
     board = None
     try:
@@ -1243,6 +1248,10 @@ async def _edit_kpi_board(fix):
         if fix["server_key"] == "taxi":
             pattern = re.compile(
                 rf"^(\s*{name}\s*:\s*)\d+(\s*Ngày.*)$",
+                re.MULTILINE | re.IGNORECASE)
+        elif fix["server_key"] == "fdsa":
+            pattern = re.compile(
+                rf"^(\s*-?\s*{name}\s*:\s*)\d+(\s*ngày.*)$",
                 re.MULTILINE | re.IGNORECASE)
         else:
             pattern = re.compile(
@@ -1755,6 +1764,76 @@ def _github_mutate_config(mutator, commit_message):
             print(f"Loi ghi config.json: {type(e).__name__}: {e}", flush=True)
             return False, f"không ghi được config.json ({type(e).__name__})"
     return False, "config.json vừa bị thay đổi, thử lại sau"
+
+
+def _github_mutate_handoff(mutator, commit_message):
+    """Doc/sua/ghi muse_handoff.json tren GitHub lam cau noi voi Muse. mutator(doc) -> (ok, detail)."""
+    if not GITHUB_TOKEN:
+        return False, "thiếu quyền ghi hàng đợi Muse (chưa có GITHUB_TOKEN)"
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/contents/muse_handoff.json"
+    headers = {"Authorization": f"Bearer {GITHUB_TOKEN}",
+               "Accept": "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28",
+               "User-Agent": "STAFF-BOT"}
+    for _attempt in range(2):
+        try:
+            sha = None
+            try:
+                req = urllib.request.Request(
+                    f"{url}?ref={GITHUB_BRANCH}", headers=headers)
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    current = json.loads(resp.read().decode("utf-8"))
+                sha = current["sha"]
+                doc = json.loads(base64.b64decode(
+                    current["content"]).decode("utf-8"))
+                if not isinstance(doc, dict) or not isinstance(doc.get("tasks"), list):
+                    doc = {"tasks": []}
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    raise
+                doc = {"tasks": []}
+            ok, detail = mutator(doc)
+            if not ok:
+                return False, detail
+            payload = {
+                "message": commit_message,
+                "content": base64.b64encode(
+                    (json.dumps(doc, ensure_ascii=False, indent=2)
+                     + "\n").encode("utf-8")).decode("ascii"),
+                "branch": GITHUB_BRANCH,
+            }
+            if sha:
+                payload["sha"] = sha
+            req = urllib.request.Request(
+                url, data=json.dumps(payload).encode("utf-8"),
+                method="PUT", headers=headers)
+            req.add_header("Content-Type", "application/json")
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                resp.read()
+            return True, detail
+        except urllib.error.HTTPError as e:
+            print(f"Loi GitHub handoff HTTP {e.code}: "
+                  f"{e.read().decode('utf-8', 'replace')[:300]}", flush=True)
+            if e.code != 409:
+                return False, f"GitHub trả lỗi {e.code}"
+        except Exception as e:
+            print(f"Loi ghi muse_handoff.json: {type(e).__name__}: {e}", flush=True)
+            return False, f"không ghi được muse_handoff.json ({type(e).__name__})"
+    return False, "muse_handoff.json vừa bị thay đổi, thử lại sau"
+
+
+def _load_handoff():
+    """Doc danh sach tac vu trong muse_handoff.json tu GitHub."""
+    raw_url = f"https://raw.githubusercontent.com/{GITHUB_REPO}/{GITHUB_BRANCH}/muse_handoff.json"
+    try:
+        req = urllib.request.Request(raw_url, headers={"User-Agent": "STAFF-BOT"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            doc = json.loads(resp.read().decode("utf-8"))
+        if isinstance(doc, dict) and isinstance(doc.get("tasks"), list):
+            return doc
+    except Exception as e:
+        print(f"Loi tai muse_handoff.json: {type(e).__name__}: {e}", flush=True)
+    return {"tasks": []}
 
 
 def _github_mutate_data(mutator, commit_message):
@@ -3493,10 +3572,10 @@ AGENT_TOOLS = [{"functionDeclarations": [
     _tool_decl("set_mechanism",
                "Doi co che tong ket chuan hoac tham so tuy chinh trong "
                "config.json: key la staff_thresholds.helper_is/helper/"
-               "support/advisors, taxi_min_minutes, taxi_signature, "
-               "fdsa_min_minutes, fdsa_signature, staff_signature, "
-               "summary_time, HOAC custom.<ten_tham_so> de them/sua "
-               "bat ky tham so co che moi nao.",
+               "support/advisors, warn_leave_limit_staff, taxi_min_minutes, "
+               "taxi_signature, fdsa_min_minutes, fdsa_max_rank_exclusive, "
+               "fdsa_signature, staff_signature, summary_time, HOAC "
+               "custom.<ten_tham_so> de them/sua bat ky tham so co che moi nao.",
                {"key": _S, "value": _S}, ["key", "value"]),
     _tool_decl("add_or_update_mechanism",
                "Them moi hoac chinh sua mot co che hoat dong cua bot va "
@@ -3600,6 +3679,21 @@ AGENT_TOOLS = [{"functionDeclarations": [
                "Moderate Members, Kick, Ban, vi tri role cao nhat cua bot) "
                "de bao thang thieu quyen gi khi can.",
                {}, []),
+    _tool_decl("queue_muse_task",
+               "Ban giao mot tac vu thuoc pham vi tro ly Muse (doc lai anh "
+               "diem danh ngay X, cap nhat danh sach thanh vien tu anh/role, "
+               "chay bu/chinh luot tong ket 00:00, bang luong thang, dong bo "
+               "state goc) vao hang doi muse_handoff.json tren GitHub de Muse "
+               "doc va xu ly tu dong o Buoc 0.",
+               {"kind": _S, "instruction": _S},
+               ["instruction"]),
+    _tool_decl("list_muse_tasks",
+               "Xem danh sach tac vu dang cho (pending) hoac da xong (done) "
+               "trong hang doi muse_handoff.json cua server hien tai.",
+               {"status": _S}, []),
+    _tool_decl("cancel_muse_task",
+               "Huy/xoa mot tac vu dang cho trong muse_handoff.json theo task_id.",
+               {"task_id": _S}, ["task_id"]),
 ]}]
 
 AGENT_SYSTEM_EXTRA = """
@@ -4280,11 +4374,11 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
         if name == "get_config":
             cfg = await asyncio.to_thread(_load_mechanism_config, True)
             if server_key == "staff":
-                view = {k: cfg.get(k) for k in ("staff_thresholds", "staff_signature", "summary_time", "staff_rules")}
+                view = {k: cfg.get(k) for k in ("staff_thresholds", "staff_signature", "warn_leave_limit_staff", "summary_time", "staff_rules")}
             elif server_key == "taxi":
                 view = {k: cfg.get(k) for k in ("taxi_min_minutes", "taxi_signature", "summary_time", "taxi_rules")}
             else:
-                view = {k: cfg.get(k) for k in ("fdsa_min_minutes", "fdsa_signature", "summary_time", "fdsa_rules")}
+                view = {k: cfg.get(k) for k in ("fdsa_min_minutes", "fdsa_max_rank_exclusive", "fdsa_signature", "summary_time", "fdsa_rules")}
             return _tool_ok(json.dumps(view, ensure_ascii=False))
         if name == "set_figure":
             data = await asyncio.to_thread(_load_bot_data)
@@ -4474,11 +4568,11 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
         if name == "list_mechanisms":
             cfg = await asyncio.to_thread(_load_mechanism_config, True)
             if server_key == "staff":
-                core = {k: cfg.get(k) for k in ("staff_thresholds", "staff_signature", "summary_time")}
+                core = {k: cfg.get(k) for k in ("staff_thresholds", "staff_signature", "warn_leave_limit_staff", "summary_time")}
             elif server_key == "taxi":
                 core = {k: cfg.get(k) for k in ("taxi_min_minutes", "taxi_signature", "summary_time")}
             else:
-                core = {k: cfg.get(k) for k in ("fdsa_min_minutes", "fdsa_signature", "summary_time")}
+                core = {k: cfg.get(k) for k in ("fdsa_min_minutes", "fdsa_max_rank_exclusive", "fdsa_signature", "summary_time")}
             mechs = cfg.get(f"{server_key}_mechanisms") or []
             rules = cfg.get(f"{server_key}_rules") or []
             cparams = (cfg.get("custom_params") or {}).get(server_key) or {}
@@ -4765,6 +4859,68 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                 f"Đang có: {', '.join(has_p) or 'không có'}\n"
                 f"Đang thiếu: {', '.join(miss_p) or 'không thiếu quyền cơ bản nào'}"
             )
+        if name == "queue_muse_task":
+            instruction = str(args.get("instruction") or "").strip()
+            if not instruction:
+                return _tool_err("thiếu nội dung yêu cầu cần bàn giao cho Muse")
+            if _is_malicious_raid_request(instruction):
+                return _tool_err("từ chối bàn giao vì nội dung vi phạm lớp bảo vệ server")
+            kind = str(args.get("kind") or "custom").strip()[:40] or "custom"
+            now_vn = datetime.datetime.now(_VN_TZ)
+            tid = f"mh-{now_vn.strftime('%Y%m%d-%H%M%S')}"
+            entry = {
+                "id": tid,
+                "server": server_key,
+                "kind": kind,
+                "instruction": instruction[:1500],
+                "requested_by": getattr(message.author, "display_name", "manager"),
+                "channel_id": str(getattr(message.channel, "id", "")),
+                "created_at": now_vn.strftime("%Y-%m-%d %H:%M"),
+                "status": "pending",
+                "muse_note": "",
+            }
+            def _mut_queue(doc):
+                tasks = doc.setdefault("tasks", [])
+                tasks.append(entry)
+                if len(tasks) > 100:
+                    doc["tasks"] = tasks[-100:]
+                return True, (
+                    f"đã ghi tác vụ `{tid}` ({kind}) vào hàng đợi muse_handoff.json "
+                    f"cho trợ lý Muse xử lý ở Bước 0: \"{instruction[:200]}\"")
+            ok, detail = await asyncio.to_thread(
+                _github_mutate_handoff, _mut_queue,
+                f"Queue Muse task {server_key} {tid} (system-ai)")
+            return _tool_ok(detail) if ok else _tool_err(detail)
+        if name == "list_muse_tasks":
+            doc = await asyncio.to_thread(_load_handoff)
+            st_filter = _norm_text(str(args.get("status") or ""))
+            rows = []
+            for t in doc.get("tasks") or []:
+                if t.get("server") != server_key:
+                    continue
+                if st_filter and _norm_text(t.get("status")) != st_filter:
+                    continue
+                note = f" — Muse: {t['muse_note']}" if t.get("muse_note") else ""
+                rows.append(
+                    f"- [{t.get('id')}] ({t.get('status')}, {t.get('kind')}, {t.get('created_at')}): "
+                    f"{t.get('instruction')}{note}"
+                )
+            return _tool_ok("\n".join(rows[-20:]) or "chưa có tác vụ nào trong hàng đợi Muse cho server này")
+        if name == "cancel_muse_task":
+            tid = str(args.get("task_id") or "").strip()
+            if not tid:
+                return _tool_err("thiếu task_id cần huỷ")
+            def _mut_cancel(doc):
+                tasks = doc.get("tasks") or []
+                for i, t in enumerate(tasks):
+                    if t.get("id") == tid and t.get("server") == server_key:
+                        removed = tasks.pop(i)
+                        return True, f"đã huỷ tác vụ `{tid}`: \"{removed.get('instruction', '')[:120]}\""
+                return False, f"không tìm thấy tác vụ `{tid}` thuộc server này"
+            ok, detail = await asyncio.to_thread(
+                _github_mutate_handoff, _mut_cancel,
+                f"Cancel Muse task {server_key} {tid} (system-ai)")
+            return _tool_ok(detail) if ok else _tool_err(detail)
         return _tool_err(f"công cụ không rõ: {name}")
     except discord.Forbidden as e:
         return _tool_err(f"Discord từ chối vì bot chưa đủ quyền: {e}")
