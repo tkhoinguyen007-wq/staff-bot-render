@@ -58,7 +58,8 @@
   "fdsa_mechanisms": [],
   "custom_params": {
     "fdsa": {
-      "rank_up_kpi_required": "-5"
+      "rank_up_kpi_required": "-5",
+      "rank_up_kpi_reset": "reset_to_zero"
     }
   }
 }
