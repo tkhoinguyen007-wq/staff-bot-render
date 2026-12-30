@@ -191,5 +191,103 @@
         "Tran Van Thai"
       ]
     }
+  },
+  "fdsa": {
+    "server": "FDSA",
+    "data_through": "30/12/2026",
+    "people": [
+      {
+        "name": "Foster Gost",
+        "unit": "AIR",
+        "kpi_days": 14
+      },
+      {
+        "name": "Minh Viet",
+        "unit": "AIR",
+        "kpi_days": 4
+      },
+      {
+        "name": "Mark Smathhung",
+        "unit": "EMS",
+        "kpi_days": 11
+      },
+      {
+        "name": "Maji Fushiana",
+        "unit": "EMS",
+        "kpi_days": 8
+      },
+      {
+        "name": "Huu Huynh",
+        "unit": "GD",
+        "kpi_days": 9
+      },
+      {
+        "name": "Gia Bin",
+        "unit": "GD",
+        "kpi_days": 9
+      },
+      {
+        "name": "Sebastian Thanh",
+        "unit": "GD",
+        "kpi_days": 8
+      },
+      {
+        "name": "Le Thuy An",
+        "unit": "GD",
+        "kpi_days": 8
+      },
+      {
+        "name": "Nguyen Be Bangz",
+        "unit": "GD",
+        "kpi_days": 5
+      },
+      {
+        "name": "Yardrat Luxury",
+        "unit": "GD",
+        "kpi_days": 5
+      },
+      {
+        "name": "LeThanh Hao",
+        "unit": "GD",
+        "kpi_days": 4
+      },
+      {
+        "name": "LeHoai Thanh",
+        "unit": "GD",
+        "kpi_days": 4
+      },
+      {
+        "name": "Ngoc Anh",
+        "unit": "GD",
+        "kpi_days": 3
+      },
+      {
+        "name": "Hoang Ngoc Thao",
+        "unit": "GD",
+        "kpi_days": 3
+      }
+    ],
+    "last_attendance": {
+      "date": "30/12/2026",
+      "worked": [
+        "Foster Gost",
+        "Mark Smathhung",
+        "Huu Huynh",
+        "Gia Bin",
+        "Le Thuy An",
+        "Nguyen Be Bangz",
+        "Yardrat Luxury",
+        "LeThanh Hao",
+        "LeHoai Thanh",
+        "Ngoc Anh"
+      ],
+      "not_worked": [
+        "Minh Viet",
+        "Maji Fushiana",
+        "Hoang Ngoc Thao",
+        "Sebastian Thanh"
+      ],
+      "leave": []
+    }
   }
 }
