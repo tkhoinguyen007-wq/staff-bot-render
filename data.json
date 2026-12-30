@@ -288,7 +288,8 @@
         "Hoang Ngoc Thao"
       ],
       "leave": [
-        "Sebastian Thanh"
+        "Sebastian Thanh",
+        "Yardrat Luxury"
       ]
     },
     "excused_overrides": [
@@ -297,6 +298,12 @@
         "person": "Sebastian Thanh",
         "note": "Nghỉ phép từ 30/12/2026 đến 5/1/2027",
         "updated_at": "2026-12-31 06:08"
+      },
+      {
+        "date": "30/12/2026",
+        "person": "Yardrat Luxury",
+        "note": "Nghỉ phép từ 30/12/2026 đến 10/1/2027",
+        "updated_at": "2026-12-31 06:11"
       }
     ]
   }
