@@ -261,6 +261,11 @@
         "name": "Hoang Ngoc Thao",
         "unit": "GD",
         "kpi_days": 3
+      },
+      {
+        "name": "Sebastian Thanh",
+        "rank": 0,
+        "days": 0
       }
     ],
     "last_attendance": {
