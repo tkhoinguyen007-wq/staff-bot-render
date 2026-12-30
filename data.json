@@ -100,13 +100,6 @@
         "kpi": 0,
         "help_month": 0,
         "support_total": 0
-      },
-      {
-        "name": "Simple",
-        "group": "Advisors",
-        "kpi": 0,
-        "help_month": 0,
-        "support_total": 0
       }
     ],
     "excused_overrides": [
