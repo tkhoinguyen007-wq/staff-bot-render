@@ -13,8 +13,8 @@
       "staff_bot_done": true,
       "staff_bot_summary": "remove_person: đã xoá QTV]Khoi khỏi dữ liệu; set_figure: Help tháng này của Hatsune Miku: 403 → 403 help; dữ liệu đã cập nhật; bảng KPI chưa sửa được (chỉ số này không nằm trên bảng KPI); set_figure: Help tháng này của Vu Viet Duc: 0 → 0 help; dữ liệu đã cập nhật; bảng KPI chưa sửa được (chỉ số này không nằm trên bảng KPI)",
       "needs_discord_reply": false,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã đồng bộ state gốc: xoá QTV]Khoi khỏi KPI/support/help/team/warn state; Hatsune Miku, Vu Viet Duc ghi có phép 30/12/2026 (manual_leave + excused_overrides). KPI/help giữ nguyên."
     },
     {
       "id": "mh-20261231-022005-5097",
@@ -29,8 +29,8 @@
       "staff_bot_done": true,
       "staff_bot_summary": "remove_person: không tìm thấy \"QTV]Khoi\" trong dữ liệu; remove_person: không tìm thấy \"QTV Khoi\" trong dữ liệu; list_members: Khoi [ BOT ] (@STAFF BOT, ID 1572692030079893544)\n[QTV]Khoi (@_ngkhoi.9999, ID 793818014403002369)\nKhoi_Hoang (@khoi_hoang, ID 1093773286443339857)\nAhahahahah (@khoi_100, ID 1120926780996460624)\n⑫ Support▮BuiKhoi Nguyen (@khoinguyen.1703, ID 129992443036",
       "needs_discord_reply": false,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã cập nhật ngay: bảng đội ngũ, điểm danh, KPI, hỗ trợ và ghi nhận system-ai 30/12 đã sửa trên tin cũ của bot."
     },
     {
       "id": "mh-20261231-022103-7219",
@@ -45,8 +45,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã xử lý trọn vẹn và báo kết quả vào system-ai STAFF: xoá QTV]Khoi khỏi danh sách đội ngũ, Hatsune Miku + Vu Viet Duc chuyển Warning sang Safe ngày 30/12/2026."
     },
     {
       "id": "mh-20261231-022156-3915",
@@ -61,8 +61,8 @@
       "staff_bot_done": true,
       "staff_bot_summary": "remove_person: không tìm thấy \"QTV]Khoi\" trong dữ liệu; list_channels: [Mục: 📢 𝗧𝗵𝗼̂𝗻𝗴 𝗕𝗮́𝗼 𝗦𝗧𝗔𝗙𝗙 (ID 1362954158268879060)]\n  - #╭《🔔》ᴛʜᴏ̂ɴɢ-ʙᴀ́ᴏ (ID 839068579558457357)\n  - #│『📚』ʀᴜʟᴇꜱ (ID 1033733759549317130)\n  - #│《👔》ᴛʜᴀ̆ɴɢ-ᴄʜᴜ̛́ᴄ (ID 1188477858872569917)\n  - #│《📋》ʀᴜʟᴇs-xu-phat (ID 1178641230935105566)\n  - #│《📷》ản͎h͎-đẹp͎ (ID 1271106569924382785)\n  - #│《🎖》ᴄʜɪᴇ̂́ɴ-ᴄᴏ̂ɴɢ-ꜱᴛᴀꜰꜰ (I",
       "needs_discord_reply": false,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã cập nhật đơn điểm danh 30/12 và danh sách đội ngũ bằng cách sửa tin cũ của bot, không đăng tin mới."
     },
     {
       "id": "mh-20261231-022319-4109",
@@ -77,8 +77,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "Dạ đúng rồi sếp ơi! Do em dùng công cụ gửi tin nhắn mới thay vì chỉnh sửa thẳng vào tin bảng danh sách cũ. Để em chỉnh lại đúng tinh thần sửa tin bảng danh sách luôn nha sếp! 🫡",
       "needs_discord_reply": false,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã sửa trực tiếp tin cũ của bot (đội ngũ/điểm danh/KPI/hỗ trợ/ghi nhận), không gửi tin mới trùng; kênh đội ngũ không còn tin mới trùng của bot."
     },
     {
       "id": "mh-20261231-023404-8748",
@@ -93,8 +93,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "remove_person: không tìm thấy \"QTV]Khoi\" trong dữ liệu",
       "needs_discord_reply": false,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã xoá Warning 30/12 của QTV]Khoi (xoá khỏi danh sách), Hatsune Miku và Vu Viet Duc (chuyển Safe có phép); Warning còn Kiser Maxter."
     },
     {
       "id": "mh-20261231-023443-7374",
@@ -109,8 +109,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "Dạ sếp ơi, đó là khung thông tin ngữ cảnh hệ thống (system context) mà Discord/Discord bot bridge truyền vào để em nhận diện chính xác sếp đang ở server nào, kênh nào, và có quyền hạn gì ạ. Nó giúp em biết ngay sếp là Owner/Manager để tuân thủ tuyệt đối các lệnh quản trị và thao tác đúng server mà không bị nhầm lẫn á sếp! 🫡",
       "needs_discord_reply": false,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Bot đã trả lời trong system-ai STAFF, không nhắn lại."
     }
   ]
 }

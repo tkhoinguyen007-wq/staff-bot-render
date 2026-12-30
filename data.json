@@ -101,6 +101,18 @@
         "help_month": 0,
         "support_total": 0
       }
+    ],
+    "excused_overrides": [
+      {
+        "date": "30/12/2026",
+        "name": "Hatsune Miku",
+        "note": "Lãnh đạo báo có phép tại system-ai STAFF 31/12/2026"
+      },
+      {
+        "date": "30/12/2026",
+        "name": "Vu Viet Duc",
+        "note": "Lãnh đạo báo có phép tại system-ai STAFF 31/12/2026"
+      }
     ]
   },
   "taxi": {
@@ -183,7 +195,8 @@
       "leave": [
         "Tran Van Thai"
       ]
-    }
+    },
+    "excused_overrides": []
   },
   "fdsa": {
     "server": "FDSA",
@@ -281,6 +294,7 @@
         "Sebastian Thanh"
       ],
       "leave": []
-    }
+    },
+    "excused_overrides": []
   }
 }
