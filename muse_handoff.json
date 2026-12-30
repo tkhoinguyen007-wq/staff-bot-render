@@ -383,6 +383,22 @@
       "needs_discord_reply": true,
       "status": "pending",
       "muse_note": ""
+    },
+    {
+      "id": "mh-20261231-061850-1039",
+      "server": "fdsa",
+      "guild_id": "1272588433428185200",
+      "kind": "system_ai_sync",
+      "instruction": "Xoá tên maji Fushiana ra khỏi bảng kpi",
+      "requested_by": "[ F.T.O - 01 ] Erliing Haaland",
+      "channel_id": "1587515660206874744",
+      "message_id": "1587973233406251039",
+      "created_at": "2026-12-31 06:18",
+      "staff_bot_done": false,
+      "staff_bot_summary": "remove_person: dữ liệu: không thấy \"Maji Fushiana\" trong data.json (có thể đã xoá trước đó); bảng danh sách Discord: [CHƯA SỬA ĐƯỢC TIN NHẮN DISCORD: không thấy tên này trên tin nhắn danh sách gần nhất trong kênh]; read_message_full: channel: #📊┃ᴋᴘɪ (ID 1569257691581259836)\nmessage_id: 1587881149236125727\nauthor: FDSA | BOT (ID 1572692030079893544)\ncan_edit: true\nattachments: n",
+      "needs_discord_reply": true,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
