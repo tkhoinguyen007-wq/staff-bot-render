@@ -40,7 +40,8 @@ KPI_CHANNELS = {"staff": 1272515180231921694,   # kpi-doi-ngu
 BOARD_CHANNELS = {
     "staff": [858887908584325150,    # tong-ket-hang-ngay (diem danh)
               1272515180231921694,   # kpi-doi-ngu
-              1362787541085978734],  # tong-ket-ho-tro
+              1362787541085978734,   # tong-ket-ho-tro
+              911559626942742528],   # danh-sach-doi-ngu
     "taxi": [1581270855680532532,    # diem-danh-lam-viec
              1581279140961587380,    # kpi-taxi
              1581213459268374718],   # danh-sach-nhan-vien
@@ -3647,6 +3648,14 @@ AGENT_TOOLS = [{"functionDeclarations": [
                {"channel": _S, "limit": _N, "days": _N, "author": _S,
                 "before_message_id": _S},
                ["channel"]),
+    _tool_decl("read_message_full",
+               "Doc NGUYEN VAN 100% noi dung goc (khong cat cut, giu nguyen "
+               "tag <@id> va dinh dang) cua 1 tin nhan cu trong kenh theo "
+               "message_id hoac match_text (bo trong de lay tin gan nhat cua "
+               "bot trong kenh), kem truong can_edit cho biet bot co sua duoc "
+               "tin do hay khong. BAT BUOC goi truoc khi sua tin/bang/danh sach!",
+               {"channel": _S, "message_id": _S, "match_text": _S},
+               ["channel"]),
     _tool_decl("read_pinned_messages",
                "Doc tat ca tin nhan da ghim trong mot kenh/thread (noi quy, "
                "mau don, bang danh sach ghim, thong bao quan trong).",
@@ -3702,6 +3711,11 @@ AGENT_SYSTEM_EXTRA = """
 Nguyên tắc bắt buộc tại đây:
 1. Kêu gì BẮT BUỘC làm đó ngay, làm ĐÚNG và ĐỦ mọi yêu cầu (trừ hành vi phá hoại/raid). Không hỏi xin phép lại, không bảo chờ Khôi duyệt, không giải thích vòng vo.
 2. Khi lãnh đạo yêu cầu thao tác thật (gửi/sửa/xoá/ghim tin, thả reaction, tạo/xoá/đổi tên kênh hoặc role, gán/gỡ role, đổi biệt danh, timeout/kick/ban, sửa bảng, chỉnh số liệu, thêm/xoá/đổi tên nhân sự, đổi rank/nhóm, đổi/thêm cơ chế): BẮT BUỘC gọi công cụ tương ứng để làm thật ngay. Có thể gọi nhiều bước liên tiếp để hoàn thành trọn vẹn.
+   - QUY TẮC CỨNG KHI SỬA TIN CŨ / SỬA BẢNG / BỎ TAG / SỬA DANH SÁCH:
+     + BẮT BUỘC gọi `read_message_full` trước để lấy đúng `message_id`, toàn bộ nội dung gốc (gồm cả `<@id>` nếu là tag) và kiểm tra `can_edit`.
+     + Nếu `can_edit` là `true`: gọi `edit_message` (với đúng `message_id` và toàn bộ nội dung đã chỉnh) hoặc `edit_board_text` để SỬA TRỰC TIẾP tin cũ.
+     + TUYỆT ĐỐI CẤM gọi `send_message` gửi tin mới thay thế khi lãnh đạo bảo sửa tin cũ! Nếu `can_edit` là `false` (tin cũ do người hoặc bot khác đăng), NÓI THẲNG ngay là Discord không cho bot sửa tin của tài khoản khác và hỏi có muốn đăng tin mới thay không.
+     + Khi lãnh đạo bảo bỏ tag / chỉnh số liệu / sửa danh sách: chỉ được nói "đã sửa / đã bỏ tag" sau khi công cụ sửa thật (`edit_message`, `edit_board_text`, `set_figure`...) trả về `ok: true`. Chỉ gọi tool đọc (`read_channel_recent`, `read_message_full`) KHÔNG phải là đã sửa!
 3. Khi lãnh đạo hỏi thông tin về bất kỳ chuyện gì diễn ra trong server (ai đã điểm danh, ai xin nghỉ, nội dung báo cáo, tin nhắn gần đây, nội quy, bài đăng trong mục/kênh/forum/thread...): CHỦ ĐỘNG di chuyển vào đúng mục/kênh/thread bằng `list_channels` -> `list_threads` / `read_channel_recent` / `read_pinned_messages` / `search_messages` để đọc tin nhắn thật rồi mới trả lời chính xác. Không đoán mò.
 4. Khi lãnh đạo dặn dò cách xử lý mới, thay đổi quy trình, thêm/bỏ luật, đổi cách nói chuyện, đổi cách tính hay bất kỳ chỉ đạo vận hành nào khác: BẮT BUỘC gọi `save_directive` hoặc `add_or_update_mechanism` để lưu lại ngay vào cấu hình (hoặc `remove_directive`/`delete_mechanism` nếu họ bảo bỏ luật cũ).
 5. Thiếu quyền hoặc không làm được gì phải NÓI THẲNG, KHÔNG LAN MAN: nếu công cụ trả lỗi thiếu quyền (hoặc cần kiểm tra trước), có thể gọi `check_bot_permissions` rồi báo thẳng trong 1-2 câu là thiếu đúng quyền gì / vướng gì, không vòng vo, không tự nhận đã làm xong khi chưa làm.
@@ -4038,6 +4052,35 @@ async def _exec_admin_tool(guild, action, args, turn_counts=None):
         return _tool_err(f"Discord báo lỗi khi thực thi: {e}")
 
 
+_READ_ONLY_TOOLS = {
+    "read_channel_recent", "read_message_full", "read_pinned_messages",
+    "list_threads", "search_messages", "list_channels", "list_roles",
+    "list_members", "get_config", "list_directives", "list_mechanisms",
+    "list_muse_tasks", "check_bot_permissions",
+}
+
+
+def _is_edit_only_user_request(text):
+    """Phat hien lenh chi yeu cau SUA tin cu / bang / danh sach (cam gui tin moi thay the)."""
+    norm = _norm_text(re.sub(r"<@!?\d+>", " ", text or ""))
+    if not norm:
+        return False
+    wants_edit = bool(re.search(
+        r"\b(?:sua|chinh|cap nhat|bo tag|go tag|xoa tag|bo ten|xoa ten)\s+"
+        r"(?:lai\s+)?(?:tin nhan cu|tin cu|tin nhan|bang|danh sach|so lieu|muc|dong)\b"
+        r"|\b(?:chinh sua|sua lai|chinh lai)\s+(?:tin|bang|danh sach)\b"
+        r"|\b(?:khong|dung|cam)\s+(?:gui|dang)\s+tin\s+moi\b",
+        norm,
+    ))
+    if not wants_edit:
+        return False
+    explicitly_asks_send = bool(re.search(
+        r"\b(?:gui|dang|nhan|thong bao)\s+(?:tin\s+moi|sang|vao|qua|len)\s+(?:kenh|box)\b",
+        norm,
+    ))
+    return not explicitly_asks_send
+
+
 async def _exec_tool(message, server_key, name, args, turn_counts=None):
     """Thuc thi that mot tool cua agent; tra dict {ok, detail}."""
     guild = message.guild
@@ -4047,6 +4090,13 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
           flush=True)
     try:
         if name == "send_message":
+            if _is_edit_only_user_request(getattr(message, "content", "")):
+                return _tool_err(
+                    "BỊ CHẶN: Lãnh đạo yêu cầu SỬA tin cũ / bảng / danh sách, "
+                    "CẤM gọi send_message gửi tin nhắn mới thay thế! Hãy dùng "
+                    "read_message_full để lấy đúng message_id rồi dùng edit_message "
+                    "hoặc edit_board_text; nếu can_edit=false thì báo thẳng cho "
+                    "lãnh đạo biết tin cũ do tài khoản khác đăng nên Discord không cho sửa.")
             qerr = _check_anti_raid_quota(gid, "send_message", turn_counts)
             if qerr:
                 return _tool_err(qerr)
@@ -4651,20 +4701,59 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                 hist_kwargs["oldest_first"] = False
             rows = []
             total_len = 0
+            per_msg_cap = 2000 if limit <= 10 else 1200
             async for m in channel.history(**hist_kwargs):
                 if author_q:
                     an = _norm_text(getattr(m.author, "display_name", "") + " " + getattr(m.author, "name", ""))
                     if author_q not in an:
                         continue
-                line = _format_message_line(m)
+                line = _format_message_line(m, max_chars=per_msg_cap)
                 rows.append(line)
                 total_len += len(line) + 1
-                if len(rows) >= limit or total_len >= 12000:
+                if len(rows) >= limit or total_len >= 14000:
                     break
             rows.reverse()
             return _tool_ok(
                 f"#{channel.name} (ID {channel.id}, {len(rows)} tin):\n"
                 + ("\n".join(rows) or "(không có tin nhắn phù hợp)"))
+        if name == "read_message_full":
+            channel, err = await _tool_channel(guild, args.get("channel"))
+            if channel is None:
+                return _tool_err(err)
+            if not hasattr(channel, "history"):
+                return _tool_err(f"#{channel.name} không đọc được tin nhắn trực tiếp")
+            mid = _channel_id_in_text(str(args.get("message_id") or ""))
+            needle = str(args.get("match_text") or "").strip()
+            target_msg = None
+            if mid:
+                try:
+                    target_msg = await channel.fetch_message(mid)
+                except discord.DiscordException as e:
+                    return _tool_err(f"không mở được tin ID {mid}: {e}")
+            else:
+                # Uu tien tin cua chinh bot khop match_text; neu khong co thi tim tin bat ky de bao ro can_edit=false
+                fallback_msg = None
+                async for m in channel.history(limit=50):
+                    txt = m.content or ""
+                    if needle and _norm_text(needle) not in _norm_text(txt):
+                        continue
+                    if m.author.id == client.user.id:
+                        target_msg = m
+                        break
+                    if fallback_msg is None:
+                        fallback_msg = m
+                if target_msg is None:
+                    target_msg = fallback_msg
+            if target_msg is None:
+                return _tool_err(f"không thấy tin nhắn phù hợp trong #{channel.name}")
+            can_edit = (target_msg.author.id == client.user.id)
+            return _tool_ok(
+                f"channel: #{channel.name} (ID {channel.id})\n"
+                f"message_id: {target_msg.id}\n"
+                f"author: {target_msg.author.display_name} (ID {target_msg.author.id})\n"
+                f"can_edit: {str(can_edit).lower()}\n"
+                f"raw_content:\n{target_msg.content or '(trống)'}"
+            )
         if name == "read_pinned_messages":
             channel, err = await _tool_channel(guild, args.get("channel"))
             if channel is None:
@@ -5042,8 +5131,9 @@ async def _agent_reply(message, server_key, channel_label="system-ai",
                    + _config_context(server_key)
                    + _data_context(message.guild.id
                                    if message.guild else None))
-    _agent_tool_ok = False
+    _agent_write_ok = False
     tool_details = []
+    failed_write_details = []
     turn_counts = {}
     try:
         async with message.channel.typing():
@@ -5059,33 +5149,39 @@ async def _agent_reply(message, server_key, channel_label="system-ai",
                     if out_meta is not None:
                         out_meta["queued_muse"] = bool(turn_counts.get("queue_muse_task"))
                         out_meta["tools_used"] = list(tool_details)
-                    return (text[:1900] if text else None), _agent_tool_ok
+                        out_meta["failed_writes"] = list(failed_write_details)
+                    return (text[:1900] if text else None), _agent_write_ok
                 contents.append({"role": "model", "parts": parts})
                 response_parts = []
                 for call in calls:
+                    cname = call.get("name")
                     result = await _exec_tool(
-                        message, server_key, call.get("name"),
+                        message, server_key, cname,
                         call.get("args") or {}, turn_counts)
                     if result.get("ok"):
-                        _agent_tool_ok = True
+                        if cname not in _READ_ONLY_TOOLS:
+                            _agent_write_ok = True
+                    elif cname not in _READ_ONLY_TOOLS:
+                        failed_write_details.append(f"{cname}: {result.get('detail')}")
                     tool_details.append(
-                        f"{call.get('name')}: {result.get('detail')}")
+                        f"{cname}: {result.get('detail')}")
                     response_parts.append({"functionResponse": {
-                        "name": call.get("name"),
+                        "name": cname,
                         "response": {"result": result}}})
                 contents.append({"role": "user",
                                  "parts": response_parts})
             if out_meta is not None:
                 out_meta["queued_muse"] = bool(turn_counts.get("queue_muse_task"))
                 out_meta["tools_used"] = list(tool_details)
+                out_meta["failed_writes"] = list(failed_write_details)
             if tool_details:
                 return (("Xong các bước rồi nha:\n- "
                          + "\n- ".join(tool_details))[:1900],
-                        _agent_tool_ok)
-            return None, _agent_tool_ok
+                        _agent_write_ok)
+            return None, _agent_write_ok
     except Exception as e:
         print(f"Loi agent AI: {type(e).__name__}: {e}", flush=True)
-        return None, _agent_tool_ok
+        return None, _agent_write_ok
 
 
 async def forward_request(message, kind):
@@ -5105,11 +5201,14 @@ async def forward_request(message, kind):
 _AI_DONE_VERBS = (
     "gui tin|gui vao|gui sang|dang vao|tao role|xoa role|doi ten role|"
     "tao kenh|xoa kenh|doi ten kenh|gan role|go role|doi biet danh|"
-    "timeout|kick|ban|sua bang|chinh bang|cong kpi|tru kpi|sua kpi|"
+    "timeout|kick|ban|sua bang|chinh bang|cap nhat bang|sua tin|chinh tin|"
+    "sua danh sach|chinh danh sach|bo tag|go tag|xoa tag|bo ten|xoa ten|"
+    "cong kpi|tru kpi|sua kpi|chinh kpi|sua so|chinh so|cap nhat so|"
     "cap nhat data|cap nhat du lieu|doi rank|thang chuc|ghim tin|"
-    "xoa tin|luu quy tac|doi co che")
+    "xoa tin|luu quy tac|doi co che|them co che|xoa co che")
 _AI_DONE_RE = re.compile(
-    r"\bda\s+(?:\w+\s+){0,2}?(?:" + _AI_DONE_VERBS + r")\b")
+    r"\bda\s+(?:\w+\s+){0,2}?(?:" + _AI_DONE_VERBS + r")\b"
+    r"|\b(?:sua|chinh|bo tag|go tag|cap nhat|xoa)\s+xong\b")
 
 
 def _ai_claims_done(reply):
@@ -5193,8 +5292,14 @@ async def on_message(message):
                               "không diễn ra trong kênh system-ai"]):
                 reply = None
             if reply and _ai_claims_done(reply) and not agent_tool_ok:
-                print(f"Guard hua suong chan AI reply: {reply[:200]}",
+                print(f"Guard hua suong chan AI reply (khong co write tool thanh cong): {reply[:200]}",
                       flush=True)
+                failed_w = agent_meta.get("failed_writes") or []
+                if failed_w:
+                    await message.reply(
+                        "Em chưa sửa được thật do gặp lỗi: " + "; ".join(failed_w)[:1500]
+                    )
+                    return
                 reply = None
             if reply:
                 await message.reply(reply)
