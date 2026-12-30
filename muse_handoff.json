@@ -111,6 +111,22 @@
       "needs_discord_reply": false,
       "status": "done",
       "muse_note": "Bot đã trả lời trong system-ai STAFF, không nhắn lại."
+    },
+    {
+      "id": "mh-20261231-025434-9612",
+      "server": "staff",
+      "guild_id": "839068579558457354",
+      "kind": "system_ai_sync",
+      "instruction": "thêm QTV Khoi vào Support",
+      "requested_by": "[QTV]Khoi",
+      "channel_id": "1572937441453539338",
+      "message_id": "1587921744235069612",
+      "created_at": "2026-12-31 02:54",
+      "staff_bot_done": true,
+      "staff_bot_summary": "add_person: đã thêm QTV Khoi (nhóm Support, 0 KPI)",
+      "needs_discord_reply": false,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
