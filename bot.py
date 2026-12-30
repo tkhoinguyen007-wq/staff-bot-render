@@ -4867,29 +4867,39 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                 return _tool_err("từ chối bàn giao vì nội dung vi phạm lớp bảo vệ server")
             kind = str(args.get("kind") or "custom").strip()[:40] or "custom"
             now_vn = datetime.datetime.now(_VN_TZ)
-            tid = f"mh-{now_vn.strftime('%Y%m%d-%H%M%S')}"
+            mid_str = str(getattr(message, "id", "") or "")
+            tid = f"mh-{now_vn.strftime('%Y%m%d-%H%M%S')}-{mid_str[-4:]}" if mid_str else f"mh-{now_vn.strftime('%Y%m%d-%H%M%S')}"
             entry = {
                 "id": tid,
                 "server": server_key,
+                "guild_id": str(getattr(guild, "id", "")),
                 "kind": kind,
                 "instruction": instruction[:1500],
                 "requested_by": getattr(message.author, "display_name", "manager"),
                 "channel_id": str(getattr(message.channel, "id", "")),
+                "message_id": mid_str,
                 "created_at": now_vn.strftime("%Y-%m-%d %H:%M"),
+                "staff_bot_done": False,
+                "staff_bot_summary": "",
+                "needs_discord_reply": True,
                 "status": "pending",
                 "muse_note": "",
             }
             def _mut_queue(doc):
                 tasks = doc.setdefault("tasks", [])
+                if mid_str and any(t.get("message_id") == mid_str and t.get("server") == server_key for t in tasks):
+                    return True, f"tác vụ cho tin nhắn này đã nằm sẵn trong muse_handoff.json"
                 tasks.append(entry)
                 if len(tasks) > 100:
                     doc["tasks"] = tasks[-100:]
                 return True, (
                     f"đã ghi tác vụ `{tid}` ({kind}) vào hàng đợi muse_handoff.json "
-                    f"cho trợ lý Muse xử lý ở Bước 0: \"{instruction[:200]}\"")
+                    f"cho trợ lý Muse xử lý ở Bước 0b: \"{instruction[:200]}\"")
             ok, detail = await asyncio.to_thread(
                 _github_mutate_handoff, _mut_queue,
                 f"Queue Muse task {server_key} {tid} (system-ai)")
+            if ok and turn_counts is not None:
+                turn_counts["queue_muse_task"] = turn_counts.get("queue_muse_task", 0) + 1
             return _tool_ok(detail) if ok else _tool_err(detail)
         if name == "list_muse_tasks":
             doc = await asyncio.to_thread(_load_handoff)
@@ -4931,7 +4941,71 @@ async def _exec_tool(message, server_key, name, args, turn_counts=None):
                          f"{type(e).__name__}: {e}")
 
 
-async def _agent_reply(message, server_key, channel_label="system-ai"):
+_TRIVIAL_SYSTEM_AI_MSGS = {
+    "hi", "hello", "hey", "alo", "alooo", "test", "tet", "ok", "oke", "okay",
+    "uk", "u", "uh", "quao", "chao", "chao em", "chao bot", "cam on",
+    "thanks", "thank", "tks", "ty", "good", "nice", "hay", "dep", "xong",
+}
+
+
+def _should_auto_handoff_to_muse(content):
+    """Bo qua tin chao/test ngan trong system-ai; con lai tu dong chuyen tiep cho Muse."""
+    clean = re.sub(r"<@!?\d+>", " ", content or "").strip()
+    norm = _norm_text(re.sub(r"[^\w\s]", " ", clean))
+    if len(norm) < 4:
+        return False
+    if norm in _TRIVIAL_SYSTEM_AI_MSGS:
+        return False
+    if _is_malicious_raid_request(clean):
+        return False
+    return True
+
+
+async def _auto_handoff_system_ai(message, server_key, staff_bot_done,
+                                  staff_bot_summary="",
+                                  needs_discord_reply=False):
+    """Ghi ban sao co cau truc cua lenh system-ai vao muse_handoff.json (chay nen, khong tre)."""
+    clean_text = re.sub(r"<@!?\d+>", " ", message.content or "").strip()
+    if not _should_auto_handoff_to_muse(clean_text):
+        return False
+    now_vn = datetime.datetime.now(_VN_TZ)
+    mid_str = str(getattr(message, "id", "") or "")
+    tid = (f"mh-{now_vn.strftime('%Y%m%d-%H%M%S')}-{mid_str[-4:]}"
+           if mid_str else f"mh-{now_vn.strftime('%Y%m%d-%H%M%S')}")
+    entry = {
+        "id": tid,
+        "server": server_key,
+        "guild_id": str(getattr(getattr(message, "guild", None), "id", "")),
+        "kind": "system_ai_sync",
+        "instruction": clean_text[:1500],
+        "requested_by": getattr(message.author, "display_name", "manager"),
+        "channel_id": str(getattr(message.channel, "id", "")),
+        "message_id": mid_str,
+        "created_at": now_vn.strftime("%Y-%m-%d %H:%M"),
+        "staff_bot_done": bool(staff_bot_done),
+        "staff_bot_summary": (staff_bot_summary or "")[:400],
+        "needs_discord_reply": bool(needs_discord_reply),
+        "status": "pending",
+        "muse_note": "",
+    }
+    def _mut_auto(doc):
+        tasks = doc.setdefault("tasks", [])
+        if mid_str and any(t.get("message_id") == mid_str and t.get("server") == server_key for t in tasks):
+            return False, "da ton tai"
+        tasks.append(entry)
+        if len(tasks) > 100:
+            doc["tasks"] = tasks[-100:]
+        return True, f"auto-handoff {server_key} {tid}"
+    ok, detail = await asyncio.to_thread(
+        _github_mutate_handoff, _mut_auto,
+        f"Auto-handoff {server_key} {tid} (system-ai)")
+    if ok:
+        print(f"Auto-handoff sang Muse OK: {detail}", flush=True)
+    return ok
+
+
+async def _agent_reply(message, server_key, channel_label="system-ai",
+                       out_meta=None):
     """Agent AI + cong cu that, toi da 12 buoc thuc thi.
 
     Tra tuple (text, tool_ok): text tra loi cuoi cung hoac None neu AI
@@ -4982,6 +5056,9 @@ async def _agent_reply(message, server_key, channel_label="system-ai"):
                 if not calls:
                     text = "".join(p.get("text", "") for p in parts
                                    if isinstance(p, dict)).strip()
+                    if out_meta is not None:
+                        out_meta["queued_muse"] = bool(turn_counts.get("queue_muse_task"))
+                        out_meta["tools_used"] = list(tool_details)
                     return (text[:1900] if text else None), _agent_tool_ok
                 contents.append({"role": "model", "parts": parts})
                 response_parts = []
@@ -4998,6 +5075,9 @@ async def _agent_reply(message, server_key, channel_label="system-ai"):
                         "response": {"result": result}}})
                 contents.append({"role": "user",
                                  "parts": response_parts})
+            if out_meta is not None:
+                out_meta["queued_muse"] = bool(turn_counts.get("queue_muse_task"))
+                out_meta["tools_used"] = list(tool_details)
             if tool_details:
                 return (("Xong các bước rồi nha:\n- "
                          + "\n- ".join(tool_details))[:1900],
@@ -5102,9 +5182,11 @@ async def on_message(message):
                       f"{message.content[:200]}", flush=True)
                 await message.reply(_anti_raid_refusal())
                 return
-            # Uu tien agent AI co du 30 cong cu that de hieu lenh tu nhien,
+            # Uu tien agent AI co du cong cu that de hieu lenh tu nhien,
             # thuc thi da buoc, luu chi dao va tra loi hoa dong khong khuon mau.
-            reply, agent_tool_ok = await _agent_reply(message, server_key)
+            agent_meta = {}
+            reply, agent_tool_ok = await _agent_reply(
+                message, server_key, out_meta=agent_meta)
             if reply and any(k in reply for k in
                              ["chờ anh Khôi duyệt", "chờ Khôi duyệt",
                               "ngoài kênh system-ai",
@@ -5116,20 +5198,31 @@ async def on_message(message):
                 reply = None
             if reply:
                 await message.reply(reply)
+                if not agent_meta.get("queued_muse"):
+                    summary_txt = ("; ".join(agent_meta.get("tools_used") or [])
+                                   or reply)[:380]
+                    asyncio.create_task(_auto_handoff_system_ai(
+                        message, server_key,
+                        staff_bot_done=bool(agent_tool_ok),
+                        staff_bot_summary=summary_txt,
+                        needs_discord_reply=False))
                 return
 
             # Du phong deterministic khi AI loi/het quota
-            if await _maybe_admin_command(message):
-                return
-            if await _maybe_send_to_channel(message):
-                return
-            if await _maybe_promotion(message, server_key):
-                return
-            if await _maybe_mechanism_command(message, server_key):
-                return
-            if await _maybe_board_edit(message, server_key):
-                return
-            if await _maybe_apply_fix(message, server_key):
+            handled_det = (
+                await _maybe_admin_command(message)
+                or await _maybe_send_to_channel(message)
+                or await _maybe_promotion(message, server_key)
+                or await _maybe_mechanism_command(message, server_key)
+                or await _maybe_board_edit(message, server_key)
+                or await _maybe_apply_fix(message, server_key)
+            )
+            if handled_det:
+                asyncio.create_task(_auto_handoff_system_ai(
+                    message, server_key,
+                    staff_bot_done=True,
+                    staff_bot_summary="staff-bot da xu ly deterministic tren Discord",
+                    needs_discord_reply=False))
                 return
             direct = await asyncio.to_thread(
                 _direct_data_reply, server_key,
@@ -5137,10 +5230,14 @@ async def on_message(message):
             if direct:
                 await message.reply(direct)
                 return
+            asyncio.create_task(_auto_handoff_system_ai(
+                message, server_key,
+                staff_bot_done=False,
+                staff_bot_summary="AI tam gian doan, chuyen Muse xu ly",
+                needs_discord_reply=True))
             await message.reply(
-                "Hic nãy hệ thống AI bên em hơi lag nhẹ nên chưa kịp chạy "
-                "xong thao tác này — anh/chị nhắn lại giúp em phát nữa hoặc "
-                "nêu rõ tên kênh/người cần chỉnh để em xử lý ngay nha!")
+                "AI tức thời bên em đang hơi nghẽn nên em đã chuyển thẳng "
+                "yêu cầu này vào hàng đợi cho trợ lý Muse xử lý giúp anh/chị rồi nha!")
         except discord.DiscordException as e:
             print(f"Loi phan hoi system-ai: {e}", flush=True)
         return
