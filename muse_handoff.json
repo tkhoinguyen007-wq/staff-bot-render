@@ -607,6 +607,22 @@
       "needs_discord_reply": true,
       "status": "pending",
       "muse_note": ""
+    },
+    {
+      "id": "mh-20261231-233131-0100",
+      "server": "staff",
+      "guild_id": "839068579558457354",
+      "kind": "system_ai_sync",
+      "instruction": "nhưng mà phần kpi vẫn ghi Patrick Jane , đổi lại đi",
+      "requested_by": "[QTV]Khoi",
+      "channel_id": "1572937441453539338",
+      "message_id": "1588233049592570100",
+      "created_at": "2026-12-31 23:31",
+      "staff_bot_done": false,
+      "staff_bot_summary": "AI tam gian doan, chuyen Muse xu ly",
+      "needs_discord_reply": true,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
