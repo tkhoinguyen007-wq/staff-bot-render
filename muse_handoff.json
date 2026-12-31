@@ -557,8 +557,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "read_message_full: channel: #📋・danh-sách-nhân-viên (ID 1581213459268374718)\nmessage_id: 1584230750855635066\nauthor: BOT | TAXI (ID 1572692030079893544)\ncan_edit: true\nattachments: image.png (2893225B)\nraw_content:\n**DANH SÁCH THÀNH VIÊN TAXI**\n\n<@&1539656889762324480>\n\nLuon Dung\n\n<@&1379132933918425228>\n\nnote\n\n<@&1379132833104138376>\n\nnote\n\n<@&1279365043904839720>\n\nnote\n\n<@&137",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã kiểm tra trực tiếp bảng danh sách TAXI (tin 1584230750855635066): Dangvan Nghia đã có ở Rank 0, sửa trực tiếp tin cũ khôi phục đúng mention role Rank 4 (1279365386252587089) và SỐ LƯỢNG từ 15 thành 16 Người, giữ nguyên ảnh đính kèm, đọc lại xác nhận. Bot đã báo kết quả trong system-ai TAXI lúc 17:41 31/12/2026 nên không nhắn lặp; đồng bộ taxi_roster_state.json và data.json local (Dangvan Nghia Rank 0, 0 ngày)."
     },
     {
       "id": "mh-20261231-180752-0113",
@@ -573,8 +573,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "Dạ sếp thông cảm cho em nha! Để em lục lại xem bảng điểm danh và dữ liệu chấm công thật trong các kênh để trừ đi các buổi warning/safe ra đúng chuẩn cho sếp nhé. Em vào kênh kiểm tra liền đây ạ!",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã đính chính và gửi bảng số ngày làm tháng 12/2026 vào system-ai STAFF (tin 1588152148179296309), tính đến hết 30/12/2026 (31/12 chưa tổng kết), chỉ đếm ngày có nộp đơn tổng kết, ngày Warning/Safe không tính: Hatsune Miku 27, Luon Dung 23, Erliing Haaland 30, Vo Quang Tien 29, Wiliam Tuong 28, Kiser Maxter 25, BuiKhoi Nguyen 21, Nguyen akasi 28, Hien Phuong 26, Huu Huynh/Minh Viet/Son Martin/Tap Can Binh mỗi người 1, Vu Viet Duc 0. Đối chiếu help_log_state.json với bảng điểm danh hằng ngày trong kênh tổng-kết-hang-ngay."
     }
   ]
 }
