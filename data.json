@@ -1,20 +1,20 @@
 {
   "staff": {
     "server": "STAFF COMMUNITY",
-    "data_through": "30/12/2026",
+    "data_through": "31/12/2026",
     "people": [
       {
         "name": "Luon Dung",
         "group": "Advisors",
-        "kpi": 50,
-        "help_month": 260,
+        "kpi": 51,
+        "help_month": 275,
         "support_total": 88
       },
       {
         "name": "Erliing Haaland",
         "group": "Support",
         "kpi": 41,
-        "help_month": 470,
+        "help_month": 472,
         "support_total": 20
       },
       {
@@ -27,29 +27,29 @@
       {
         "name": "Nguyen akasi",
         "group": "Helper",
-        "kpi": 33,
-        "help_month": 228,
+        "kpi": 34,
+        "help_month": 237,
         "support_total": 6
       },
       {
         "name": "Hien Phuong",
         "group": "Helper",
         "kpi": 31,
-        "help_month": 242,
-        "support_total": 4
+        "help_month": 246,
+        "support_total": 7
       },
       {
         "name": "Hatsune Miku",
         "group": "Advisors",
         "kpi": 26,
-        "help_month": 403,
+        "help_month": 412,
         "support_total": 0
       },
       {
         "name": "BuiKhoi Nguyen",
         "group": "Support",
         "kpi": 5,
-        "help_month": 169,
+        "help_month": 170,
         "support_total": 6
       },
       {
@@ -62,43 +62,43 @@
       {
         "name": "Wiliam Tuong",
         "group": "Support",
-        "kpi": 1,
-        "help_month": 241,
-        "support_total": 70
+        "kpi": 2,
+        "help_month": 247,
+        "support_total": 72
       },
       {
         "name": "Minh Viet",
         "group": "Helper IS",
-        "kpi": 0,
-        "help_month": 2,
+        "kpi": 1,
+        "help_month": 9,
         "support_total": 0
       },
       {
         "name": "Son Martin",
         "group": "Helper IS",
-        "kpi": 0,
-        "help_month": 2,
+        "kpi": 1,
+        "help_month": 14,
         "support_total": 0
       },
       {
         "name": "Huu Huynh",
         "group": "Helper IS",
-        "kpi": 0,
-        "help_month": 6,
+        "kpi": 1,
+        "help_month": 13,
         "support_total": 0
       },
       {
         "name": "Tap Can Binh",
         "group": "Helper IS",
-        "kpi": 0,
-        "help_month": 2,
+        "kpi": 1,
+        "help_month": 9,
         "support_total": 0
       },
       {
         "name": "Vu Viet Duc",
         "group": "Helper IS",
         "kpi": 0,
-        "help_month": 0,
+        "help_month": 2,
         "support_total": 0
       }
     ],
@@ -117,27 +117,37 @@
   },
   "taxi": {
     "server": "TAXI COMPANY",
-    "data_through": "30/12/2026",
+    "data_through": "31/12/2026",
     "people": [
       {
         "name": "Luon Dung",
         "rank": 10,
-        "days": 104
+        "days": 105
       },
       {
         "name": "Son Martin",
         "rank": 5,
-        "days": 4
+        "days": 5
       },
       {
         "name": "Darius Invasion",
         "rank": 5,
-        "days": 3
+        "days": 4
       },
       {
         "name": "Tran Van Thai",
         "rank": 2,
-        "days": 7
+        "days": 8
+      },
+      {
+        "name": "Thomas Duy",
+        "rank": 2,
+        "days": 4
+      },
+      {
+        "name": "Vu Viet Duc",
+        "rank": 2,
+        "days": 4
       },
       {
         "name": "Daniel Triet",
@@ -145,42 +155,32 @@
         "days": 3
       },
       {
-        "name": "Thomas Duy",
-        "rank": 2,
-        "days": 3
-      },
-      {
-        "name": "Vu Viet Duc",
-        "rank": 2,
-        "days": 3
-      },
-      {
         "name": "Dinh Thanh Dat",
         "rank": 2,
-        "days": 1
+        "days": 2
       },
       {
         "name": "Tap Can Binh",
         "rank": 1,
-        "days": 0
+        "days": 1
       },
       {
         "name": "Lanh Vy",
         "rank": 0,
-        "days": 2
+        "days": 3
       },
       {
         "name": "Tu Ma Y",
         "rank": 0,
-        "days": 2
-      },
-      {
-        "name": "Anh Thw Em",
-        "rank": 0,
-        "days": 0
+        "days": 3
       },
       {
         "name": "Dangvan Nghia",
+        "rank": 0,
+        "days": 1
+      },
+      {
+        "name": "Anh Thw Em",
         "rank": 0,
         "days": 0
       },
@@ -201,27 +201,26 @@
       }
     ],
     "last_attendance": {
-      "date": "30/12/2026",
+      "date": "31/12/2026",
       "worked": [
+        "Lanh Vy",
         "Dinh Thanh Dat",
-        "Vu Viet Duc",
-        "Daniel Triet",
-        "Thomas Duy",
         "Tap Can Binh",
         "Tu Ma Y",
-        "Lanh Vy"
+        "Vu Viet Duc",
+        "Tran Van Thai",
+        "Thomas Duy",
+        "Dangvan Nghia"
       ],
       "not_worked": [
+        "Daniel Triet",
         "M k Vu",
         "Huynhh Thoaii",
         "Anh Thw Em",
         "law taixiu"
       ],
-      "leave": [
-        "Tran Van Thai"
-      ]
+      "leave": []
     },
-    "excused_overrides": [],
     "kpi_exclusions": [
       {
         "date": "31/12/2026",
@@ -232,17 +231,17 @@
   },
   "fdsa": {
     "server": "FDSA",
-    "data_through": "30/12/2026",
+    "data_through": "31/12/2026",
     "people": [
       {
         "name": "Foster Gost",
         "unit": "AIR",
-        "kpi_days": 14
+        "kpi_days": 15
       },
       {
         "name": "Minh Viet",
         "unit": "AIR",
-        "kpi_days": 4
+        "kpi_days": 5
       },
       {
         "name": "Mark Smathhung",
@@ -252,10 +251,20 @@
       {
         "name": "Huu Huynh",
         "unit": "GD",
-        "kpi_days": 9
+        "kpi_days": 10
       },
       {
         "name": "Nguyen Be Bangz",
+        "unit": "GD",
+        "kpi_days": 6
+      },
+      {
+        "name": "LeThanh Hao",
+        "unit": "GD",
+        "kpi_days": 5
+      },
+      {
+        "name": "LeHoai Thanh",
         "unit": "GD",
         "kpi_days": 5
       },
@@ -265,34 +274,24 @@
         "kpi_days": 5
       },
       {
-        "name": "LeThanh Hao",
-        "unit": "GD",
-        "kpi_days": 4
-      },
-      {
-        "name": "LeHoai Thanh",
-        "unit": "GD",
-        "kpi_days": 4
-      },
-      {
         "name": "Ngoc Anh",
         "unit": "GD",
-        "kpi_days": 3
+        "kpi_days": 4
       },
       {
         "name": "Hoang Ngoc Thao",
         "unit": "GD",
-        "kpi_days": 3
+        "kpi_days": 4
       },
       {
         "name": "Gia Bin",
         "unit": "GD",
-        "kpi_days": 1
+        "kpi_days": 2
       },
       {
         "name": "Le Thuy An",
         "unit": "GD",
-        "kpi_days": 1
+        "kpi_days": 2
       },
       {
         "name": "Sebastian Thanh",
@@ -301,24 +300,23 @@
       }
     ],
     "last_attendance": {
-      "date": "30/12/2026",
+      "date": "31/12/2026",
       "worked": [
+        "Foster Gost",
+        "Minh Viet",
         "Huu Huynh",
-        "Le Thuy An",
-        "Ngoc Anh",
+        "Nguyen Be Bangz",
         "LeThanh Hao",
         "LeHoai Thanh",
-        "Foster Gost",
+        "Ngoc Anh",
+        "Hoang Ngoc Thao",
         "Gia Bin",
-        "Mark Smathhung",
-        "Nguyen Be Bangz"
+        "Le Thuy An"
       ],
-      "not_worked": [
-        "Minh Viet",
-        "Hoang Ngoc Thao"
-      ],
+      "not_worked": [],
       "leave": [
         "Yardrat Luxury",
+        "Mark Smathhung",
         "Sebastian Thanh"
       ]
     },
@@ -326,37 +324,25 @@
       {
         "date": "30/12/2026",
         "person": "Sebastian Thanh",
-        "note": "Nghỉ phép từ 30/12/2026, quay lại 05/01/2027 (lãnh đạo báo tại system-ai FDSA 31/12/2026)",
+        "note": "Nghỉ phép từ 30/12/2026, hết 02/01/2027, quay lại 03/01/2027 (lãnh đạo báo tại system-ai FDSA 31/12/2026)",
         "updated_at": "2026-12-31 06:35"
       },
       {
         "date": "31/12/2026",
         "person": "Sebastian Thanh",
-        "note": "Nghỉ phép từ 30/12/2026, quay lại 05/01/2027 (lãnh đạo báo tại system-ai FDSA 31/12/2026)",
+        "note": "Nghỉ phép từ 30/12/2026, hết 02/01/2027, quay lại 03/01/2027 (lãnh đạo báo tại system-ai FDSA 31/12/2026)",
         "updated_at": "2026-12-31 06:35"
       },
       {
         "date": "01/01/2027",
         "person": "Sebastian Thanh",
-        "note": "Nghỉ phép từ 30/12/2026, quay lại 05/01/2027 (lãnh đạo báo tại system-ai FDSA 31/12/2026)",
+        "note": "Nghỉ phép từ 30/12/2026, hết 02/01/2027, quay lại 03/01/2027 (lãnh đạo báo tại system-ai FDSA 31/12/2026)",
         "updated_at": "2026-12-31 06:35"
       },
       {
         "date": "02/01/2027",
         "person": "Sebastian Thanh",
-        "note": "Nghỉ phép từ 30/12/2026, quay lại 05/01/2027 (lãnh đạo báo tại system-ai FDSA 31/12/2026)",
-        "updated_at": "2026-12-31 06:35"
-      },
-      {
-        "date": "03/01/2027",
-        "person": "Sebastian Thanh",
-        "note": "Nghỉ phép từ 30/12/2026, quay lại 05/01/2027 (lãnh đạo báo tại system-ai FDSA 31/12/2026)",
-        "updated_at": "2026-12-31 06:35"
-      },
-      {
-        "date": "04/01/2027",
-        "person": "Sebastian Thanh",
-        "note": "Nghỉ phép từ 30/12/2026, quay lại 05/01/2027 (lãnh đạo báo tại system-ai FDSA 31/12/2026)",
+        "note": "Nghỉ phép từ 30/12/2026, hết 02/01/2027, quay lại 03/01/2027 (lãnh đạo báo tại system-ai FDSA 31/12/2026)",
         "updated_at": "2026-12-31 06:35"
       },
       {
