@@ -3,7 +3,8 @@
 
 Bo chot 29/12/2026: roster tu anh danh sach (rank None=0, loai rank>=6),
 diem danh 2 anh check ngay goc phai truoc, >=45 phut = co lam viec +1 KPI.
-collect tai anh danh sach + don diem danh + don nghi phep da duyet, in manifest.
+collect tai anh danh sach + don diem danh + don nghi phep (chi can co don,
+khong can duyet, Bo doi luat 31/12/2026), in manifest.
 Worker doc anh danh sach (roster) va anh diem danh (date-first), ghi times JSON:
   {"_roster":[{"name":"Minh Viet","rank":3},...],
    "<message_id>":{"start":"HH:MM","end":"HH:MM"} hoac {"note":"...","name":"..."}}
@@ -99,28 +100,33 @@ def init_kpi():
     return state
 
 def parse_leave(target):
-    """Don nghi phep chi tinh khi co tin Duyet sau don; bao phu [nghi, quay lai)."""
+    """Chi can co don nghi phep la tinh co phep, khong can duyet
+    (Bo doi luat 31/12/2026); bao phu [nghi, quay lai).
+    Don moi nhat cua moi nguoi thang don cu. excused_overrides
+    (lanh dao bao o system-ai) xu ly rieng o quy trinh 00:00, giu nguyen."""
     msgs = list(reversed(fetch(CH_LEAVE, 100)))
-    out, pending = [], None
+    latest = {}
     for m in msgs:
         c = m.get("content") or ""
-        if "Đơn Xin Nghỉ Phép" in c:
-            name = parse_field(c, [r"-?\s*Tên"])
-            start = parse_field(c, [r"Thời Gian Nghỉ"])
-            back = parse_field(c, [r"Thời Gian Quay Lại"])
-            def pd(s):
-                mm = re.search(r"(\d{1,2})/(\d{1,2})(?:/(\d{4}))?", s or "")
-                if not mm: return None
-                y = int(mm.group(3)) if mm.group(3) else target.year
-                return datetime(y, int(mm.group(2)), int(mm.group(1))).date()
-            pending = {"name": re.sub(r"<@!?\d+>", "", name or "").strip(),
-                       "from": pd(start), "back": pd(back)}
+        if "Đơn Xin Nghỉ Phép" not in c:
             continue
-        if pending and re.search(r"\bduyệt\b", c, re.IGNORECASE) and "không duyệt" not in c.lower():
-            p, pending = pending, None
-            if p["name"] and p["from"] and p["from"] <= target and (p["back"] is None or target < p["back"]):
-                out.append({"name": p["name"], "from": str(p["from"]),
-                            "back": str(p["back"]) if p["back"] else None})
+        name = parse_field(c, [r"-?\s*Tên"])
+        start = parse_field(c, [r"Thời Gian Nghỉ"])
+        back = parse_field(c, [r"Thời Gian Quay Lại"])
+        def pd(s):
+            mm = re.search(r"(\d{1,2})/(\d{1,2})(?:/(\d{4}))?", s or "")
+            if not mm: return None
+            y = int(mm.group(3)) if mm.group(3) else target.year
+            return datetime(y, int(mm.group(2)), int(mm.group(1))).date()
+        p = {"name": re.sub(r"<@!?\d+>", "", name or "").strip(),
+             "from": pd(start), "back": pd(back)}
+        if p["name"]:
+            latest[norm(p["name"])] = p
+    out = []
+    for p in latest.values():
+        if p["from"] and p["from"] <= target and (p["back"] is None or target < p["back"]):
+            out.append({"name": p["name"], "from": str(p["from"]),
+                        "back": str(p["back"]) if p["back"] else None})
     return out
 
 def cmd_collect(args):
