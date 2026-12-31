@@ -47,6 +47,16 @@ TIERS = [
     ("839069306284146728", "Helper", 600000),
     ("965106785088315463", "Thực Tập", 200000),
 ]
+# Thang chuc giua thang: thang thang chuc tinh bac cu, bac moi tu thang sau
+# (Bo chot 31/12/2026). Khoa theo thang luong MM/YYYY -> ten -> (bac cu, luong).
+PROMOTION_OVERRIDES = {
+    "12/2026": {
+        "BuiKhoi Nguyen": ("Helper", 600000),
+        "Vo Quang Tien": ("Helper", 600000),
+        "Wiliam Tuong": ("Helper", 600000),
+        "Luon Dung": ("Support", 1200000),
+    },
+}
 GUONG_MAU_ROLE = "1248626559674224702"
 HUAN_CHUONG_ROLE = "1248626679237185597"
 PENALTY_ROLES = {
@@ -206,6 +216,13 @@ def main():
                 f"chưa có mức khấu trừ, đang để 0.")
 
         notes = []
+        override = PROMOTION_OVERRIDES.get(month_str, {}).get(name)
+        if override:
+            notes.append(
+                f"Thăng chức giữa tháng {month_str}: lương cơ bản tính bậc cũ "
+                f"{override[0]} {override[1]:,} theo chốt của Bo, "
+                f"bậc mới {tier_name} áp dụng từ tháng sau.")
+            tier_name, base_salary = override
         # Guong Mau
         gm_bonus = 0
         gm_ok = (wd == days_in_month and lv == 0 and not v_month)
