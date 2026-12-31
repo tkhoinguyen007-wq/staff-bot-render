@@ -39,6 +39,7 @@ BANNER = os.path.join(BASE, "assets", "taxi_banner.png")
 KPI_STATE = os.path.join(BASE, "taxi_kpi_state.json")
 LOG_STATE = os.path.join(BASE, "taxi_log_state.json")
 PENDING_KPI = os.path.join(BASE, "taxi_pending_kpi.json")
+KPI_EXCLUSIONS = os.path.join(BASE, "taxi_kpi_exclusions.json")
 MECHANISM_CONFIG_PATH = os.path.join(BASE, "mechanism_config.json")
 
 
@@ -417,7 +418,11 @@ def cmd_finalize(args):
                 if datetime.strptime(r["approved_date"], "%Y-%m-%d").date() < target_date]
     resigned_keys = set()
     for r in resigned:
-        p = match_person(r["name"], roster) or match_person(r["name"], kpi["people"])
+        # Nguoi con tren bang danh sach nhan vien hien tai thi don nghi viec cu
+        # khong con hieu luc (vd Lanh Vy nghi 23/12 roi quay lai danh sach 28/12).
+        if match_person(r["name"], roster):
+            continue
+        p = match_person(r["name"], kpi["people"])
         resigned_keys.add(norm(p["name"]) if p else norm(r["name"]))
     roster = [p for p in roster if norm(p["name"]) not in resigned_keys]
     # 20/12/2026 (system-ai TAXI): bo dieu kien rank 5 tro xuong;
@@ -455,6 +460,18 @@ def cmd_finalize(args):
             leave_names.append(p["name"])
         else:
             not_worked.append(p["name"])
+
+    # Chi dao system-ai "khong tinh KPI ngay X": van xet diem danh binh
+    # thuong, chi khong cong +1 ngay KPI cho dung ngay do.
+    kpi_excluded_keys = set()
+    for e in load_json(KPI_EXCLUSIONS, []):
+        if e.get("date") == date_str and e.get("name"):
+            ep = match_person(e["name"], roster) or match_person(e["name"], kpi["people"])
+            kpi_excluded_keys.add(norm(ep["name"]) if ep else norm(e["name"]))
+            add_note(ep["name"] if ep else e["name"], "Không tính KPI")
+    if kpi_excluded_keys:
+        flags.append("Không tính KPI ngày " + date_str + ": " +
+                     ", ".join(sorted(kpi_excluded_keys)))
 
     # nguoi co ghi chu sai sot nhung khong co trong danh sach nhan vien van hien tren bang,
     # tru nguoi mien diem danh (Ban Lanh Dao) va tru ten trung mot phan
@@ -509,10 +526,14 @@ def cmd_finalize(args):
         # Ban Lanh Dao mien diem danh va moi ngay +1 KPI (Luon Dung chi dao
         # trong system-ai TAXI rạng sang 21/12/2026).
         for n in manifest.get("exempt", []):
+            if norm(n) in kpi_excluded_keys:
+                continue
             p = match_person(n, kpi["people"])
             if p:
                 p["days"] += 1
         for name in worked:
+            if norm(name) in kpi_excluded_keys:
+                continue
             p = match_person(name, kpi["people"])
             if p:
                 p["days"] += 1
