@@ -509,8 +509,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "set_figure: trường số liệu không hợp lệ: taxi_days; hợp lệ: kpi_days; set_figure: KPI của Tap Can Binh: 7 → 0 ngày; dữ liệu đã cập nhật; bảng KPI đã sửa trực tiếp",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã kiểm tra trực tiếp: bảng KPI TAXI 30/12 (tin 1587880426498957353) hiện Tap Can Binh ở Rank 1: 0 Ngày, data.json TAXI rank 1 days 0; đã đồng bộ taxi_kpi_state.json và data.json local. Bot đã báo kết quả trong system-ai TAXI lúc 08:40 31/12/2026 nên không nhắn lặp."
     },
     {
       "id": "mh-20261231-114319-1483",
@@ -525,8 +525,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "Dạ, em check lại dữ liệu và xin đính chính với sếp ạ: Sebastian Thanh **có phép** (đã được cập nhật vắng có phép từ 30/12/2026 đến 05/01/2027), không phải vắng không phép đâu ạ! \n\nChắc lúc sáng em bị nhầm lẫn hiển thị ở phần tổng kết, em xin rút kinh nghiệm và ghi nhận chính xác trường hợp của Sebastian Thanh là nghỉ phép được duyệt nha sếp!",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã kiểm chứng trực tiếp: Sebastian Thanh vắng có phép ngày 30/12/2026 (bảng tổng kết điểm danh FDSA 30/12 để ở mục VẮNG CÓ PHÉP; tin ghi nhận vắng trong system-ai FDSA đã sửa, chỉ còn Minh Viet và Hoang Ngoc Thao không phép; excused_overrides FDSA ghi nghỉ phép từ 30/12/2026, quay lại 05/01/2027; warn_leave_state_fdsa: Sebastian Thanh safe 1, warning 0). Bot đã đính chính trực tiếp trong system-ai FDSA lúc 11:43 31/12/2026 nên không nhắn lặp."
     }
   ]
 }
