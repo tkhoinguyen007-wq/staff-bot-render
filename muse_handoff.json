@@ -541,8 +541,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "Dạ, em đọc thông tin nghỉ phép từ các kênh thông báo/thảo luận trong server (như kênh đơn từ, thông báo nội bộ hoặc tin nhắn trao đổi trực tiếp của ban lãnh đạo tại các kênh liên quan) mà sếp hoặc anh em ban lãnh đạo đã gửi lên ạ!",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã đính chính trực tiếp tin trả lời của bot (1588063958055649332) tại system-ai FDSA: nghỉ có phép dựa chính vào kênh đơn-xin-nghỉ-phép (1568865735483068526), chỉ khi có Đơn Xin Nghỉ Phép và tin Duyệt sau đơn, bao phủ từ ngày nghỉ đến trước ngày quay lại; trường hợp lãnh đạo báo tại system-ai FDSA ghi nhận riêng qua excused_overrides (Sebastian Thanh, Yardrat Luxury). Không dựa vào kênh thảo luận/thông báo chung."
     }
   ]
 }
