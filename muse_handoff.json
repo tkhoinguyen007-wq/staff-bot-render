@@ -589,8 +589,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "set_figure: trường số liệu không hợp lệ: taxi_days; hợp lệ: kpi_days; set_figure: KPI của Huynhh Thoaii vốn đang là 0 ngày rồi (không có thay đổi nào). Nếu lãnh đạo muốn báo có phép / gỡ tag điểm danh thì hãy dùng công cụ mark_excused.; read_message_full: channel: #💼・điểm-danh-làm-việc (ID 1581270855680532532)\nmessage_id: 1587880411957174465\nauthor: BOT | TAXI (ID 1572692030079",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã áp dụng cho đúng ngày 31/12/2026 (TAXI): Huynhh Thoaii vẫn xét điểm danh theo đơn 31/12 nhưng không cộng +1 KPI trong lượt tổng kết 00:00, KPI giữ 0 ngày; đã gắn taxi_kpi_exclusions.json + sửa taxi_summary.py (bảng 31/12 ghi 'Huynhh Thoaii (Không tính KPI)' nếu có làm việc), ghi kpi_exclusions vào data.json taxi. Đã gỡ ghi chú '(Không tính KPI)' bot gắn nhầm vào bảng điểm danh 30/12. Đã báo vào system-ai TAXI."
     }
   ]
 }

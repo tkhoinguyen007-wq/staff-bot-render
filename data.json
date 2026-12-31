@@ -221,7 +221,14 @@
         "Tran Van Thai"
       ]
     },
-    "excused_overrides": []
+    "excused_overrides": [],
+    "kpi_exclusions": [
+      {
+        "date": "31/12/2026",
+        "name": "Huynhh Thoaii",
+        "note": "Không tính KPI ngày 31/12/2026 theo chỉ đạo tại system-ai TAXI 31/12/2026 20:54; vẫn xét điểm danh bình thường, chỉ không cộng +1 ngày KPI."
+      }
+    ]
   },
   "fdsa": {
     "server": "FDSA",
