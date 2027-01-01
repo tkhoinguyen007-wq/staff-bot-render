@@ -6248,6 +6248,39 @@ async def on_message(message):
             pass
 
 
+async def _run_bot_forever():
+    """Dang nhap/ket noi Discord, gap 429 thi cho backoff roi thu lai
+    trong cung process, tuyet doi khong thoat (tranh Render restart
+    crash-loop moi phut, health 502). Health server chay o thread
+    rieng nen van tra 200 trong luc cho. Backoff ton trong
+    Retry-After, toi thieu 5 phut, tang dan toi da 30 phut
+    (qua _note_discord_error). Loi dang nhap sai token thi dung han
+    de lo loi cau hinh thay vi lap vo han."""
+    attempt = 0
+    while True:
+        if client.is_closed():
+            # discord.py danh dau closed sau khi ngat han; mo lai de
+            # start() thu ket noi tiep trong cung process.
+            client._closed = False
+        try:
+            await client.start(TOKEN)
+            print("Discord da ngat ket noi, thu ket noi lai sau 30s",
+                  flush=True)
+            attempt = 0
+            await asyncio.sleep(30)
+        except discord.LoginFailure:
+            raise
+        except Exception as e:
+            if _note_discord_error(e):
+                delay = max(300.0, _discord_429_remaining())
+            else:
+                delay = min(300.0, 30.0 * (2 ** attempt))
+                print(f"Loi khoi dong Discord: {type(e).__name__}: {e}; "
+                      f"thu lai sau {int(delay)}s", flush=True)
+            attempt += 1
+            await asyncio.sleep(delay)
+
+
 if __name__ == "__main__":
     threading.Thread(target=serve_health, daemon=True).start()
-    client.run(TOKEN)
+    asyncio.run(_run_bot_forever())
