@@ -102,6 +102,36 @@ client = discord.Client(intents=intents)
 tree = discord.app_commands.CommandTree(client)
 
 
+
+# --- Discord 429 backoff (01/01/2027): Cloudflare chan REST khi goi don dap.
+# Gap 429 thi dat cooldown toan cuc, ton trong Retry-After, toi thieu 5 phut,
+# tang dan toi 30 phut; trong cooldown bo qua/hoan cac goi REST khong thiet yeu
+# (scheduler, auto react/reply, tra loi system-ai) de khong keo dai thoi gian chan.
+_429_state = {"until": 0.0, "streak": 0}
+
+def _discord_429_remaining():
+    rem = _429_state["until"] - time.time()
+    if rem <= 0 and _429_state["streak"]:
+        _429_state["streak"] = 0
+    return max(0.0, rem)
+
+def _note_discord_error(e):
+    """Neu e la HTTP 429 thi bat cooldown; tra True neu da bat."""
+    if getattr(e, "status", None) != 429:
+        return False
+    retry_after = 0.0
+    try:
+        retry_after = float(e.response.headers.get("Retry-After") or 0)
+    except Exception:
+        pass
+    delay = max(retry_after, min(1800.0, 300.0 * (2 ** _429_state["streak"])))
+    _429_state["streak"] += 1
+    _429_state["until"] = time.time() + delay
+    print(f"Discord 429: cooldown {int(delay)}s (lan {_429_state['streak']}), "
+          "tam dung goi REST khong thiet yeu", flush=True)
+    return True
+
+
 _scheduler_started = False
 _commands_synced = False
 _BOT_STARTED_AT = time.time()
@@ -1654,10 +1684,11 @@ async def _run_message_mechanisms(message):
             if kws and not any(_norm_text(k) in content_norm for k in kws if _norm_text(k)):
                 continue
             emoji = params.get("emoji")
-            if emoji:
+            if emoji and _discord_429_remaining() <= 0:
                 try:
                     await message.add_reaction(emoji)
                 except discord.DiscordException as e:
+                    _note_discord_error(e)
                     print(f"Loi auto_react {mid}: {e}", flush=True)
         elif mtype == "auto_reply":
             kws = params.get("keywords") or []
@@ -1668,10 +1699,11 @@ async def _run_message_mechanisms(message):
                 continue
             _MECH_COOLDOWN[ckey] = now
             rep = params.get("reply")
-            if rep:
+            if rep and _discord_429_remaining() <= 0:
                 try:
                     await message.reply(rep[:1900])
                 except discord.DiscordException as e:
+                    _note_discord_error(e)
                     print(f"Loi auto_reply {mid}: {e}", flush=True)
 
 
@@ -1680,6 +1712,10 @@ async def _mechanism_scheduler_loop():
     await client.wait_until_ready()
     tz_vn = datetime.timezone(datetime.timedelta(hours=7))
     while not client.is_closed():
+        rem = _discord_429_remaining()
+        if rem > 0:
+            await asyncio.sleep(min(rem, 300))
+            continue
         try:
             now_vn = datetime.datetime.now(tz_vn)
             today_str = now_vn.strftime("%Y-%m-%d")
@@ -1712,8 +1748,10 @@ async def _mechanism_scheduler_loop():
                     await ch.send(msg[:2000])
                     print(f"Scheduler da gui {run_key} -> #{ch.name}", flush=True)
         except Exception as e:
+            _note_discord_error(e)
             print(f"Loi mechanism scheduler: {type(e).__name__}: {e}", flush=True)
-        await asyncio.sleep(30)
+        rem = _discord_429_remaining()
+        await asyncio.sleep(min(rem, 300) if rem > 0 else 30)
 
 
 def _github_mutate_config(mutator, commit_message):
@@ -6029,6 +6067,14 @@ async def on_message(message):
         if tags_gta_only and not replied_to_bot:
             return
         server_key = system_ai_key
+        if _discord_429_remaining() > 0:
+            print(f"Dang cooldown 429, chuyen hang doi system-ai {server_key}: "
+                  f"{message.content[:120]}", flush=True)
+            asyncio.create_task(_auto_handoff_system_ai(
+                message, server_key, staff_bot_done=False,
+                staff_bot_summary="Discord dang chan 429, bot tam khong gui duoc tra loi",
+                needs_discord_reply=True))
+            return
         print(f"Nhan lenh system-ai #{getattr(message.channel, 'name', '')} "
               f"tu {message.author.display_name}: {message.content[:120]}",
               flush=True)
@@ -6117,7 +6163,14 @@ async def on_message(message):
                 "AI tức thời bên em đang hơi nghẽn nên em đã chuyển thẳng "
                 "yêu cầu này vào hàng đợi cho trợ lý Muse xử lý giúp anh/chị rồi nha!")
         except Exception as e:
+            is429 = _note_discord_error(e)
             print(f"Loi phan hoi system-ai: {type(e).__name__}: {e}", flush=True)
+            if is429:
+                asyncio.create_task(_auto_handoff_system_ai(
+                    message, server_key, staff_bot_done=False,
+                    staff_bot_summary="Discord chan 429 khi bot xu ly system-ai",
+                    needs_discord_reply=True))
+                return
             try:
                 await message.reply(
                     f"Em gặp lỗi kỹ thuật nhẹ ({type(e).__name__}) nên chưa xử lý xong — anh/chị nhắn lại giúp em nhé!"
@@ -6134,6 +6187,9 @@ async def on_message(message):
     # cho phep chinh co che, them co che hoat dong moi, sua so lieu va tra loi tu nhien.
     if not is_manager(message.author):
         await _run_message_mechanisms(message)
+        return
+    if _discord_429_remaining() > 0:
+        print("Dang cooldown 429, bo qua lenh quan li ngoai system-ai", flush=True)
         return
     try:
         if _is_malicious_raid_request(message.content):
@@ -6180,7 +6236,10 @@ async def on_message(message):
             "Ok mình nắm rồi nha, hiện AI bên mình đang hơi bận nên bạn "
             "nhắn lại sau chút xíu hoặc ghé system-ai để mình xử lý liền!"))
     except Exception as e:
+        is429 = _note_discord_error(e)
         print(f"Loi phan hoi lenh quan li: {type(e).__name__}: {e}", flush=True)
+        if is429:
+            return
         try:
             await message.reply(
                 f"Em gặp lỗi kỹ thuật nhẹ ({type(e).__name__}) nên chưa xử lý xong — anh/chị thử lại giúp em nhé!"
