@@ -639,6 +639,22 @@
       "needs_discord_reply": true,
       "status": "done",
       "muse_note": "Đã xử lý 31/12/2026 ~23:47: bảng KPI STAFF hiện tại (30/12, tin 1587878337941082122) đã ghi BuiKhoi Nguyen: 5; đã sửa trực tiếp 8 bảng KPI cũ của STAFF BOT trong kênh kpi-doi-ngu (1272515180231921694) từ Patrick Jane thành BuiKhoi Nguyen, gồm bảng 28/12 (tin 1587153594337988609, BuiKhoi Nguyen: 5 ( +1 )), số KPI giữ nguyên. Discord trả 429 giới hạn sửa tin cũ nên 30 bảng cũ hơn (trước 26/12) chưa sửa tiếp trong lượt này. Bot đã báo xong tại system-ai STAFF lúc 23:32 (tin 1588233330141302847). Chưa push được muse_handoff.json lên GitHub trong lượt này: GitHub connector chưa kết nối và worker không có live browser; bản done đã lưu local tại workspace/discord-help-bot/muse_handoff.json."
+    },
+    {
+      "id": "mh-20270101-070811-0336",
+      "server": "fdsa",
+      "guild_id": "1272588433428185200",
+      "kind": "system_ai_sync",
+      "instruction": "Ê bot",
+      "requested_by": "[ F.T.O - 01 ] Erliing Haaland",
+      "channel_id": "1587515660206874744",
+      "message_id": "1588348075213070336",
+      "created_at": "2027-01-01 07:08",
+      "staff_bot_done": false,
+      "staff_bot_summary": "AI tam gian doan, chuyen Muse xu ly",
+      "needs_discord_reply": true,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
