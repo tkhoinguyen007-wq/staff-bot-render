@@ -847,6 +847,22 @@
       "needs_discord_reply": true,
       "status": "pending",
       "muse_note": ""
+    },
+    {
+      "id": "mh-20270101-213510-4465",
+      "server": "taxi",
+      "guild_id": "1279343270790565898",
+      "kind": "system_ai_sync",
+      "instruction": "Xoá Tu Ma Y ra khỏi danh sách nhân viên taxi với điểm danh với kpi",
+      "requested_by": "[ F.T.O ] Darius Invasion",
+      "channel_id": "1584226450159046787",
+      "message_id": "1588566234667024465",
+      "created_at": "2027-01-01 21:35",
+      "staff_bot_done": false,
+      "staff_bot_summary": "remove_person: dữ liệu: không thấy \"Tu Ma Y\" trong data.json (có thể đã xoá trước đó); bảng danh sách Discord: [CHƯA SỬA ĐƯỢC TIN NHẮN DISCORD: không thấy tên này trên tin nhắn danh sách gần nhất trong kênh]",
+      "needs_discord_reply": true,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
