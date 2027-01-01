@@ -1708,7 +1708,9 @@ async def _run_message_mechanisms(message):
 
 
 async def _mechanism_scheduler_loop():
-    """Chay nen moi 30s de thuc thi cac co che scheduled_post theo gio VN (GMT+7)."""
+    """Chay nen moi 55s de thuc thi cac co che scheduled_post theo gio VN (GMT+7).
+    55s van bat duoc moi phut HH:MM, giam tan suat goi config/Discord
+    de tranh bi Cloudflare chan 429 (01/01/2027)."""
     await client.wait_until_ready()
     tz_vn = datetime.timezone(datetime.timedelta(hours=7))
     while not client.is_closed():
@@ -1751,7 +1753,7 @@ async def _mechanism_scheduler_loop():
             _note_discord_error(e)
             print(f"Loi mechanism scheduler: {type(e).__name__}: {e}", flush=True)
         rem = _discord_429_remaining()
-        await asyncio.sleep(min(rem, 300) if rem > 0 else 30)
+        await asyncio.sleep(min(rem, 300) if rem > 0 else 55)
 
 
 def _github_mutate_config(mutator, commit_message):
