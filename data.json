@@ -186,7 +186,6 @@
         "Lanh Vy",
         "Dinh Thanh Dat",
         "Tap Can Binh",
-        "Tu Ma Y",
         "Vu Viet Duc",
         "Tran Van Thai",
         "Thomas Duy",
@@ -230,7 +229,7 @@
       },
       {
         "name": "Huu Huynh",
-        "unit": "GD",
+        "unit": "EMS",
         "kpi_days": 10
       },
       {
