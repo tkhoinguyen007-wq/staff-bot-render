@@ -863,6 +863,22 @@
       "needs_discord_reply": true,
       "status": "pending",
       "muse_note": ""
+    },
+    {
+      "id": "mh-20270101-233633-7970",
+      "server": "staff",
+      "guild_id": "839068579558457354",
+      "kind": "system_ai_sync",
+      "instruction": "ai vắng có phép",
+      "requested_by": "[QTV]Khoi",
+      "channel_id": "1572937441453539338",
+      "message_id": "1588596779140517970",
+      "created_at": "2027-01-01 23:36",
+      "staff_bot_done": false,
+      "staff_bot_summary": "read_pinned_messages: Tin ghim ở #╭《📒》ᴛᴏ̂̉ɴɢ-ᴋᴇ̂́ᴛ-ʜᴀ̆̀ɴɢ-ɴɢᴀ̀ʏ (0 tin):\n(không có tin ghim nào); read_channel_recent: #╭《📒》ᴛᴏ̂̉ɴɢ-ᴋᴇ̂́ᴛ-ʜᴀ̆̀ɴɢ-ɴɢᴀ̀ʏ (ID 858887908584325150, 5 tin):\n[01/01 22:18 | ID 1588577069057581187] Tuong_dao: - Tên : Wiliam tuong\n\n- Chức vụ: support  \n\n- Số Help (/hrep, /crep) : 3\n<-----> Hình ảnh (/advisors - /time [1 file/ảnh: Screenshot_2027-01-01-22-0",
+      "needs_discord_reply": true,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
