@@ -124,7 +124,7 @@ def _note_discord_error(e):
         retry_after = float(e.response.headers.get("Retry-After") or 0)
     except Exception:
         pass
-    delay = max(retry_after, min(1800.0, 300.0 * (2 ** _429_state["streak"])))
+    delay = min(1800.0, max(retry_after, 300.0 * (2 ** _429_state["streak"])))
     _429_state["streak"] += 1
     _429_state["until"] = time.time() + delay
     print(f"Discord 429: cooldown {int(delay)}s (lan {_429_state['streak']}), "
