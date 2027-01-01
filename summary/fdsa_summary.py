@@ -23,6 +23,7 @@ CH_SUMMARY = "1569264754374082641"
 CH_KPI = "1569257691581259836"
 CH_LEAVE = "1568865735483068526"
 CH_SYSTEM_AI = "1587515660206874744"
+CH_PROMOTION = "1272829289955459177"
 def _mech():
     try:
         return json.load(open(os.path.join(BASE, "mechanism_config.json"), encoding="utf-8"))
@@ -127,6 +128,41 @@ def parse_leave(target):
         if p["from"] and p["from"] <= target and (p["back"] is None or target < p["back"]):
             out.append({"name": p["name"], "from": str(p["from"]),
                         "back": str(p["back"]) if p["back"] else None})
+    return out
+
+def fetch_promotions(target):
+    """Thang chuc trong ngay tong ket: len rank thi reset KPI ve 0
+    (chi dao system-ai FDSA 01/01/2027), ngay hom do du diem danh
+    thi +1 cho rank moi. Tra [{name, unit, rank}]."""
+    out = []
+    try:
+        st, roles = discord_api.call("GET", f"/guilds/{GUILD}/roles")
+        role_name = {r["id"]: r["name"] for r in roles} if st == 200 else {}
+    except Exception:
+        role_name = {}
+    unit_by_role = {v: k for k, v in UNIT_ROLES.items()}
+    for m in fetch(CH_PROMOTION, 50):
+        if msg_date(m) != target:
+            continue
+        c = m.get("content") or ""
+        if "Thăng Chức" not in c and "Thăng chức" not in c:
+            continue
+        name_line = parse_field(c, [r"\*\*Tên\*\*", r"Tên"]) or ""
+        for uid in re.findall(r"<@!?(\d+)>", name_line):
+            st, mem = discord_api.call("GET", f"/guilds/{GUILD}/members/{uid}")
+            if st != 200:
+                continue
+            nick = mem.get("nick") or (mem.get("user") or {}).get("global_name") or ""
+            name = re.sub(r"^\[[^\]]*\]\s*", "", nick).strip()
+            unit, rank = None, None
+            for rid in mem.get("roles", []):
+                if rid in unit_by_role:
+                    unit = unit_by_role[rid]
+                mm = re.match(r"\[\s*(\d+)\s*\]", role_name.get(rid, ""))
+                if mm:
+                    rank = int(mm.group(1))
+            if name and not any(norm(o["name"]) == norm(name) for o in out):
+                out.append({"name": name, "unit": unit, "rank": rank})
     return out
 
 def cmd_collect(args):
@@ -297,6 +333,12 @@ def cmd_finalize(args):
               "leave": leave_names, "excluded_rank_ge_6": [p["name"] for p in excluded],
               "flags": flags,
               "minutes": {r["form_name"]: r["minutes"] for r in per_person.values()}}
+    try:
+        promotions = fetch_promotions(datetime.strptime(date_str, "%d/%m/%Y").date())
+    except Exception as e:
+        promotions = []
+        flags.append(f"Không đọc được kênh thăng chức: {e}")
+    result["promotions"] = promotions
     if args.dry_run:
         result["attendance_board"] = build_attendance_board(
             date_str, worked, [disp_name(n) for n in not_worked], leave_names)
@@ -306,6 +348,16 @@ def cmd_finalize(args):
         date_str, worked, [disp_name(n) for n in not_worked], leave_names),
         date_str.replace("/", " | "), "TỔNG KẾT LÀM VIỆC")
     if kpi.get("last_applied_date") != date_str:
+        for promo in promotions:
+            p = match_person(promo["name"], kpi["people"])
+            if p:
+                flags.append(f"Lên rank, reset KPI: {p['name']} {p['days']} -> 0"
+                             + (f", nhóm {p.get('unit')} -> {promo['unit']}" if promo.get("unit") and promo["unit"] != p.get("unit") else ""))
+                p["days"] = 0
+                if promo.get("unit"): p["unit"] = promo["unit"]
+            else:
+                kpi["people"].append({"name": promo["name"], "unit": promo.get("unit") or "GD", "days": 0})
+                flags.append(f"Lên rank, thêm KPI 0 ngày: {promo['name']}")
         for name in worked:
             p = match_person(name, kpi["people"])
             unit = unit_by_key.get(norm(name))
