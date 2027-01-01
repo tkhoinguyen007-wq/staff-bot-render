@@ -925,8 +925,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "Dạ sếp Erliing Haaland! Nhìn qua bảng danh sách nhân viên FDSA hiện tại, bot xin phép đề xuất những gương mặt cực kỳ sáng giá và năng nổ để làm FTO nha sếp:\n\n1. **Foster Gost** (AIR - 15 ngày KPI) - Cực kỳ cộm cán, năng suất cao và am hiểu công việc.\n2. **Huu Huynh** (EMS - 10 ngày KPI) - Chăm chỉ, uy tín và luôn sẵn sàng hỗ trợ anh em.\n3. **Nguyen Be Bangz** (GD - 6 ngày KPI) ",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã xử lý 02/01/2027: bot đã trả lời ngay trong system-ai FDSA (tin 1588603742356504618) đề xuất FTO Foster Gost, Huu Huynh, Nguyen Be Bangz; lãnh đạo tiếp tục hỏi và đã chốt Ok, không đăng lại để tránh trùng. Số KPI bot nêu lúc đó là số trước reset rank; đính chính reset Foster Gost/Huu Huynh về 1 ngày đã đăng tin 1588604349297328332. Chờ push muse_handoff.json lên GitHub qua browser (worker không có browser.browse, GitHub connector chưa kết nối); khi push cần kéo bản mới nhất trên repo rồi gộp theo id vì file đang bị ghi đè qua lại."
     },
     {
       "id": "mh-20270102-000606-1551",
@@ -941,8 +941,24 @@
       "staff_bot_done": false,
       "staff_bot_summary": "AI tam gian doan, chuyen Muse xu ly",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã xử lý 02/01/2027: bot lỗi AI lúc 00:06 nhưng ngay sau đó đã trả lời trong system-ai FDSA (tin 1588604279554580502) chọn Foster Gost làm FTO đầu tàu, Minh Viet hỗ trợ/đồng hành; lãnh đạo đáp Ok (tin 1588604326950076457), không đăng lại để tránh trùng. Chờ push muse_handoff.json lên GitHub qua browser (worker không có browser.browse, GitHub connector chưa kết nối); khi push cần kéo bản mới nhất trên repo rồi gộp theo id."
+    },
+    {
+      "id": "mh-20270102-000826-5446",
+      "server": "fdsa",
+      "guild_id": "1272588433428185200",
+      "kind": "system_ai_sync",
+      "instruction": "Cho tôi danh sách toàn bộ nhân viên và cấp cao của FDSA",
+      "requested_by": "[ F.T.O - 01 ] Erliing Haaland",
+      "channel_id": "1587515660206874744",
+      "message_id": "1588604806035935446",
+      "created_at": "2027-01-02 00:08",
+      "staff_bot_done": false,
+      "staff_bot_summary": "Dạ sếp, gửi sếp danh sách nhân sự hiện tại của FDSA ạ:\n\n**Ban Lãnh Đạo & Cấp Cao / FTO:**\n• [ F.T.O - 01 ] Erliing Haaland (Manager / FTO)\n\n**Danh sách nhân viên theo đơn vị (Cập nhật đến 01/01/2027):**\n- **AIR:**\n  • Minh Viet (KPI: 6)\n  • Foster Gost (KPI: 1)\n\n- **EMS:**\n  • Mark Smathhung (KPI: 2)\n  • Huu Huynh (KPI: 1)\n\n- **GD:**\n  • Nguyen Be Bangz (KPI: 7)\n  • LeThanh Hao",
+      "needs_discord_reply": true,
+      "status": "done",
+      "muse_note": "Đã xử lý 02/01/2027: bot đã gửi danh sách 13 nhân viên AIR/EMS/GD cập nhật 01/01/2027 (tin 1588604828081193155) nhưng thiếu cấp cao và ghi chú nghỉ Yardrat Luxury đã cũ. Đã đăng tin bổ sung/đính chính vào system-ai FDSA (tin 1588605814816375049): cấp cao [10] [QTV]Khai, [8] Kiser maxter, [6] Erliing Haaland (F.T.O - 01); Yardrat Luxury có làm việc 01/01/2027; role HR và CMD có tồn tại trên server nhưng dữ liệu điểm danh chưa ghi ai thuộc hai nhóm này. Chờ push muse_handoff.json lên GitHub qua browser (worker không có browser.browse, GitHub connector chưa kết nối); khi push cần kéo bản mới nhất trên repo rồi gộp theo id."
     },
     {
       "id": "mh-20270102-001108-5084",
@@ -957,8 +973,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "set_nickname: không tìm thấy thành viên \"@me\", các thành viên gần nhất: TRO LY | BOT; set_nickname: không tìm thấy thành viên \"1572692030079893544\", các thành viên gần nhất: TRO LY | BOT",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã xử lý 02/01/2027: kiểm tra trực tiếp Discord, biệt danh bot trong FDSA hiện đã là 'Trợ Lý | BOT' đúng chỉ đạo; đã xác nhận trong tin bổ sung system-ai FDSA (tin 1588605814816375049). Chờ push muse_handoff.json lên GitHub qua browser (worker không có browser.browse, GitHub connector chưa kết nối); khi push cần kéo bản mới nhất trên repo rồi gộp theo id."
     },
     {
       "id": "mh-20270102-001141-9723",
