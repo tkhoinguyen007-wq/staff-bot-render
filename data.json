@@ -338,25 +338,19 @@
       {
         "date": "30/12/2026",
         "person": "Yardrat Luxury",
-        "note": "Nghỉ phép từ 30/12/2026, hết 02/01/2027, quay lại 03/01/2027 (lãnh đạo sửa tại system-ai FDSA 01/01/2027, thay mốc quay lại 10/01/2027 trong đơn cũ; không còn nghỉ 03-09/01/2027)",
+        "note": "Nghỉ phép từ 30/12/2026, hết 01/01/2027, quay lại 02/01/2027 (lãnh đạo sửa tại system-ai FDSA 01/01/2027 14:40, thay mốc hết 02/01/2027 trước đó và đơn cũ quay lại 10/01/2027; không còn nghỉ 02-09/01/2027)",
         "updated_at": "2027-01-01 14:45"
       },
       {
         "date": "31/12/2026",
         "person": "Yardrat Luxury",
-        "note": "Nghỉ phép từ 30/12/2026, hết 02/01/2027, quay lại 03/01/2027 (lãnh đạo sửa tại system-ai FDSA 01/01/2027, thay mốc quay lại 10/01/2027 trong đơn cũ; không còn nghỉ 03-09/01/2027)",
+        "note": "Nghỉ phép từ 30/12/2026, hết 01/01/2027, quay lại 02/01/2027 (lãnh đạo sửa tại system-ai FDSA 01/01/2027 14:40, thay mốc hết 02/01/2027 trước đó và đơn cũ quay lại 10/01/2027; không còn nghỉ 02-09/01/2027)",
         "updated_at": "2027-01-01 14:45"
       },
       {
         "date": "01/01/2027",
         "person": "Yardrat Luxury",
-        "note": "Nghỉ phép từ 30/12/2026, hết 02/01/2027, quay lại 03/01/2027 (lãnh đạo sửa tại system-ai FDSA 01/01/2027, thay mốc quay lại 10/01/2027 trong đơn cũ; không còn nghỉ 03-09/01/2027)",
-        "updated_at": "2027-01-01 14:45"
-      },
-      {
-        "date": "02/01/2027",
-        "person": "Yardrat Luxury",
-        "note": "Nghỉ phép từ 30/12/2026, hết 02/01/2027, quay lại 03/01/2027 (lãnh đạo sửa tại system-ai FDSA 01/01/2027, thay mốc quay lại 10/01/2027 trong đơn cũ; không còn nghỉ 03-09/01/2027)",
+        "note": "Nghỉ phép từ 30/12/2026, hết 01/01/2027, quay lại 02/01/2027 (lãnh đạo sửa tại system-ai FDSA 01/01/2027 14:40, thay mốc hết 02/01/2027 trước đó và đơn cũ quay lại 10/01/2027; không còn nghỉ 02-09/01/2027)",
         "updated_at": "2027-01-01 14:45"
       }
     ]
