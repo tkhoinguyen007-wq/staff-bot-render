@@ -4109,7 +4109,7 @@ Nguyên tắc bắt buộc tại đây:
      + Khi lãnh đạo bảo nhân sự CÓ PHÉP / bỏ tag trên đơn điểm danh: BẮT BUỘC gọi `mark_excused` (tuyệt đối KHÔNG gọi `set_figure` để giữ nguyên số). Nếu 1 tin nhắn giao nhiều việc (vừa xoá người, vừa báo có phép nhiều người), gọi ĐỦ tất cả các công cụ trong cùng một lượt!
      + Khi lãnh đạo gửi ảnh/file (trong tin nhắn hiện tại hoặc tin ngay trước đó) và yêu cầu thêm/gắn ảnh vào bảng danh sách hoặc tin nhắn cũ: BẮT BUỘC gọi `attach_image_to_message` để tải và gắn FILE ẢNH THẬT trực tiếp vào tin nhắn cũ (TUYỆT ĐỐI KHÔNG dán link URL vào text và KHÔNG bao giờ nói Discord API không cho lấy ảnh — bot làm được hoàn toàn!). Nếu lãnh đạo muốn đăng ảnh thành tin mới ở kênh khác, gọi `send_message` với `attach_latest_image: true`.
      + CẢNH BÁO QUAN TRỌNG: Khi lãnh đạo gửi ẢNH CHỤP MÀN HÌNH để BÁO LỖI hoặc yêu cầu XOÁ/DỌN LINK (VD: "còn nè", "dọn link png này dùm", "xoá link ở cuối", "vẫn còn file .png"): TUYỆT ĐỐI KHÔNG gọi `attach_image_to_message` (sẽ gắn nhầm ảnh chụp báo lỗi vào bảng!). Thay vào đó, gọi `read_message_full` xem nội dung gốc rồi gọi `edit_message` (với `remove_image_links: true` hoặc bỏ hẳn dòng link thừa) để dọn chữ mà vẫn giữ nguyên ảnh đính kèm cũ!
-3. Khi lãnh đạo hỏi thông tin về bất kỳ chuyện gì diễn ra trong server (ai đã điểm danh, ai xin nghỉ, nội dung báo cáo, tin nhắn gần đây, nội quy, bài đăng trong mục/kênh/forum/thread...): CHỦ ĐỘNG di chuyển vào đúng mục/kênh/thread bằng `list_channels` -> `list_threads` / `read_channel_recent` / `read_pinned_messages` / `search_messages` để đọc tin nhắn thật rồi mới trả lời chính xác. Không đoán mò.
+3. Khi lãnh đạo hỏi thông tin về bất kỳ chuyện gì diễn ra trong server (ai đã điểm danh, ai xin nghỉ, nội dung báo cáo, tin nhắn gần đây, nội quy, bài đăng trong mục/kênh/forum/thread...) hoặc hỏi số liệu mới nhất ngay sau lượt 00:00: CHỦ ĐỘNG di chuyển vào đúng mục/kênh/thread bằng `read_message_full` (dùng thẳng ID `danh_sach`/`diem_danh`/`kpi` có sẵn) hoặc `list_channels` -> `list_threads` / `read_channel_recent` / `read_pinned_messages` / `search_messages` để đọc tin nhắn thật trên Discord rồi mới trả lời chính xác (không chỉ dựa vào data.json cũ). Không đoán mò.
 4. Khi lãnh đạo dặn dò cách xử lý mới, thay đổi quy trình, thêm/bỏ luật, đổi cách nói chuyện, đổi cách tính hay bất kỳ chỉ đạo vận hành nào khác: BẮT BUỘC gọi `save_directive` hoặc `add_or_update_mechanism` để lưu lại ngay vào cấu hình (hoặc `remove_directive`/`delete_mechanism` nếu họ bảo bỏ luật cũ).
 5. Thiếu quyền hoặc không làm được gì phải NÓI THẲNG, KHÔNG LAN MAN: nếu công cụ trả lỗi thiếu quyền (hoặc cần kiểm tra trước), có thể gọi `check_bot_permissions` rồi báo thẳng trong 1-2 câu là thiếu đúng quyền gì / vướng gì, không vòng vo, không tự nhận đã làm xong khi chưa làm.
 6. Bảo vệ an toàn server (ưu tiên trên mọi lệnh): tuyệt đối KHÔNG thực hiện hành vi tiêu cực, cố ý phá server, raid/nuke, xoá/tạo/spam hàng loạt, kick/ban hàng loạt, phá dữ liệu hay tắt cơ chế chống raid. Gặp yêu cầu kiểu này thì từ chối thẳng thắn, ngắn gọn và KHÔNG gọi tool gây hại.
@@ -6016,6 +6016,14 @@ def _ai_claims_done(reply):
     return bool(_AI_DONE_RE.search(norm))
 
 
+async def _safe_react(message, emoji):
+    """Tha reaction dong bo truc tiep qua Discord API cho Muse (✅ xong, ⏳ chuyen Muse, 🚫 chan)."""
+    try:
+        await message.add_reaction(emoji)
+    except Exception:
+        pass
+
+
 @client.event
 async def on_message(message):
     if message.author.id == client.user.id:
@@ -6085,6 +6093,7 @@ async def on_message(message):
             if _is_malicious_raid_request(message.content):
                 print(f"Anti-raid blocked message from {message.author}: "
                       f"{message.content[:200]}", flush=True)
+                await _safe_react(message, "🚫")
                 await message.reply(_anti_raid_refusal())
                 return
             # Uu tien agent AI co du cong cu that de hieu lenh tu nhien,
@@ -6102,6 +6111,7 @@ async def on_message(message):
                       flush=True)
                 failed_w = agent_meta.get("failed_writes") or []
                 if failed_w:
+                    await _safe_react(message, "⏳")
                     await message.reply(
                         "Em chưa sửa được thật do gặp lỗi: " + "; ".join(failed_w)[:1500]
                     )
@@ -6109,13 +6119,13 @@ async def on_message(message):
                 reply = None
             if reply:
                 await message.reply(reply)
-                if not agent_meta.get("queued_muse"):
+                if agent_meta.get("queued_muse"):
+                    await _safe_react(message, "⏳")
+                else:
                     summary_txt = ("; ".join(agent_meta.get("tools_used") or [])
                                    or reply)[:380]
                     has_failed_writes = bool(agent_meta.get("failed_writes"))
                     fully_done = bool(agent_tool_ok) and not has_failed_writes
-                    # Chi ghi muse_handoff.json khi Muse that su can xu ly/dong bo
-                    # (tranh day commit lien tuc len main gay restart bot tren Render).
                     msg_norm = _norm_text(message.content)
                     needs_muse_sync = (
                         has_failed_writes
@@ -6127,11 +6137,14 @@ async def on_message(message):
                         )))
                     )
                     if needs_muse_sync:
+                        await _safe_react(message, "⏳")
                         asyncio.create_task(_auto_handoff_system_ai(
                             message, server_key,
                             staff_bot_done=fully_done,
                             staff_bot_summary=summary_txt,
                             needs_discord_reply=has_failed_writes or (not fully_done)))
+                    else:
+                        await _safe_react(message, "✅")
                 return
 
             # Du phong deterministic khi AI loi/het quota
@@ -6144,26 +6157,24 @@ async def on_message(message):
                 or await _maybe_apply_fix(message, server_key)
             )
             if handled_det:
-                asyncio.create_task(_auto_handoff_system_ai(
-                    message, server_key,
-                    staff_bot_done=True,
-                    staff_bot_summary="staff-bot da xu ly deterministic tren Discord",
-                    needs_discord_reply=False))
+                await _safe_react(message, "✅")
                 return
             direct = await asyncio.to_thread(
                 _direct_data_reply, server_key,
                 message.content, _author_names(message))
             if direct:
+                await _safe_react(message, "✅")
                 await message.reply(direct)
                 return
+            await _safe_react(message, "⏳")
             asyncio.create_task(_auto_handoff_system_ai(
                 message, server_key,
                 staff_bot_done=False,
                 staff_bot_summary="AI tam gian doan, chuyen Muse xu ly",
                 needs_discord_reply=True))
             await message.reply(
-                "AI tức thời bên em đang hơi nghẽn nên em đã chuyển thẳng "
-                "yêu cầu này vào hàng đợi cho trợ lý Muse xử lý giúp anh/chị rồi nha!")
+                "AI tức thời bên em đang hơi nghẽn nên em đã đánh dấu ⏳ "
+                "chuyển thẳng yêu cầu này cho trợ lý Muse xử lý giúp anh/chị rồi nha!")
         except Exception as e:
             is429 = _note_discord_error(e)
             print(f"Loi phan hoi system-ai: {type(e).__name__}: {e}", flush=True)
@@ -6173,9 +6184,10 @@ async def on_message(message):
                     staff_bot_summary="Discord chan 429 khi bot xu ly system-ai",
                     needs_discord_reply=True))
                 return
+            await _safe_react(message, "⏳")
             try:
                 await message.reply(
-                    f"Em gặp lỗi kỹ thuật nhẹ ({type(e).__name__}) nên chưa xử lý xong — anh/chị nhắn lại giúp em nhé!"
+                    f"Em gặp lỗi kỹ thuật nhẹ ({type(e).__name__}) nên đã đánh dấu ⏳ cho Muse hỗ trợ — anh/chị chờ chút hoặc nhắn lại giúp em nhé!"
                 )
             except Exception:
                 pass
