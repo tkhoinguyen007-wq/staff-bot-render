@@ -879,6 +879,22 @@
       "needs_discord_reply": true,
       "status": "done",
       "muse_note": "Đã trả lời tại system-ai STAFF (tin 1588600693638439014): ngày 01/01/2027 vắng có phép Kiser Maxter và Vu Viet Duc (đơn nghỉ 01/01, quay lại 02/01/2027, kiểm tra kênh đơn nghỉ phép + đơn tổng kết hôm nay)."
+    },
+    {
+      "id": "mh-20270102-000118-7557",
+      "server": "fdsa",
+      "guild_id": "1272588433428185200",
+      "kind": "system_ai_sync",
+      "instruction": "Tổng kết điểm danh + tổng kết kpi đê",
+      "requested_by": "[ F.T.O - 01 ] Erliing Haaland",
+      "channel_id": "1587515660206874744",
+      "message_id": "1588603001852137557",
+      "created_at": "2027-01-02 00:01",
+      "staff_bot_done": false,
+      "staff_bot_summary": "Dạ sếp, để em vào kênh điểm danh lấy số liệu chốt sổ tổng kết điểm danh và KPI ngay cho sếp nhé!",
+      "needs_discord_reply": true,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
