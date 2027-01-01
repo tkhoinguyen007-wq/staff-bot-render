@@ -400,6 +400,12 @@
         "person": "Yardrat Luxury",
         "note": "Nghỉ phép từ 30/12/2026, quay lại 10/01/2027 (lãnh đạo báo tại system-ai FDSA 31/12/2026)",
         "updated_at": "2026-12-31 06:35"
+      },
+      {
+        "date": "2026-01-01",
+        "person": "Yardrat Luxury",
+        "note": "Nghỉ phép đến hết ngày 01/01/2027 (sửa theo chỉ đạo của sếp)",
+        "updated_at": "2027-01-01 14:40"
       }
     ]
   }
