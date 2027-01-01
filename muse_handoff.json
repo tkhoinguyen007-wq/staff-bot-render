@@ -751,6 +751,22 @@
       "needs_discord_reply": true,
       "status": "done",
       "muse_note": "Đã kiểm chứng trực tiếp 01/01/2027 tại system-ai STAFF (1572937441453539338, guild 839068579558457354): chỉ đạo 18:21 của Hatsune Miku chưa nêu tên mới/cách sửa tên tổng kết hàng ngày, và đến lúc kiểm tra chưa có tin bổ sung nào sau đó; STAFF BOT đã trả lời ngay trong kênh (tin 1588517448766853173) hỏi muốn sửa thành tên gì/đổi như thế nào, nên không nhắn lặp. Chưa đổi tên/data/bảng nào vì thiếu tên đích — khi lãnh đạo gửi tên mới tại system-ai STAFF sẽ sửa theo tên đó. Chờ push muse_handoff.json lên GitHub qua browser (worker không có browser.browse, GitHub connector chưa kết nối)."
+    },
+    {
+      "id": "mh-20270101-202548-9401",
+      "server": "fdsa",
+      "guild_id": "1272588433428185200",
+      "kind": "system_ai_sync",
+      "instruction": "Biết ai hôm nay lên rank chưa ?",
+      "requested_by": "[ F.T.O - 01 ] Erliing Haaland",
+      "channel_id": "1587515660206874744",
+      "message_id": "1588548699275919401",
+      "created_at": "2027-01-01 20:25",
+      "staff_bot_done": false,
+      "staff_bot_summary": "search_messages: Đã tìm trong 1 kênh (#💼┃ᴆɪᴇ̂̉ᴍ-ᴅᴀɴʜ, 2 ngày gần đây) — khớp 0 tin:\n(không thấy tin nhắn khớp); search_messages: Đã tìm trong 1 kênh (#🟢┃ᴅᴀɴʜ-ꜱᴀ́ᴄʜ, 2 ngày gần đây) — khớp 0 tin:\n(không thấy tin nhắn khớp); search_messages: Đã tìm trong 1 kênh (#📊┃ᴋᴘɪ, 2 ngày gần đây) — khớp 0 tin:\n(không thấy tin nhắn khớp); read_channel_recent: #💼┃ᴆɪᴇ̂̉ᴍ-ᴅᴀɴʜ (ID 1272837544521",
+      "needs_discord_reply": true,
+      "status": "pending",
+      "muse_note": ""
     }
   ]
 }
