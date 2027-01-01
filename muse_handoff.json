@@ -653,8 +653,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "AI tam gian doan, chuyen Muse xu ly",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã trả lời tại system-ai FDSA (tin 1588461406909628428) ngày 01/01/2027: bot nghẽn kết nối buổi sáng nên rep chậm. Kèm chỉ đạo ngay sau đó trong cùng kênh (08:15 sửa Yardrat Luxury nghỉ đến 2/1/2027): đã sửa excused_overrides FDSA trong data.json — Yardrat Luxury nghỉ có phép 30/12/2026 đến hết 02/01/2027, quay lại 03/01/2027, bỏ các ngày 03-09/01/2027 theo đơn cũ (quay lại 10/01/2027); lượt 00:00 tôn trọng mốc mới này, không tính Yardrat vắng có phép từ 03/01/2027 theo đơn cũ. Mốc hết 02/01/2027 sau đó bị lãnh đạo sửa 14:40 ngày 01/01/2027 thành hết 01/01/2027 (task mh-20270101-144057-3484)."
     },
     {
       "id": "mh-20270101-081502-9331",
@@ -669,8 +669,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "AI tam gian doan, chuyen Muse xu ly",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã trả lời tại system-ai FDSA (tin 1588461406909628428) ngày 01/01/2027: xin lỗi rep chậm do nghẽn kết nối buổi sáng (bot đã trả lời câu Yardrat lúc 08:08), đồng thời xác nhận đã sửa Yardrat Luxury nghỉ có phép đến hết 02/01/2027, quay lại 03/01/2027 trong excused_overrides FDSA của data.json. Mốc hết 02/01/2027 sau đó bị lãnh đạo sửa 14:40 ngày 01/01/2027 thành hết 01/01/2027 (task mh-20270101-144057-3484)."
     },
     {
       "id": "mh-20270101-143448-2015",
@@ -685,8 +685,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "Dạ em đã gọi công cụ xoá **Tap Can Binh** (lệnh `remove_person`) nên nhân sự này đã được gỡ sạch khỏi cả file dữ liệu (`data.json`) lẫn bảng danh sách nhân viên và bảng KPI trên Discord rồi sếp Khôi nha! Chắc chắn 100% luôn ạ! 🚖✨",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã kiểm chứng trực tiếp 01/01/2027: Tap Can Binh và Anh Thw Em đã bị xoá khỏi data.json TAXI (còn 14 người, Daniel Triet 4 ngày) và bảng KPI TAXI 31/12 (tin 1588242097448812686). Bảng danh sách nhân viên TAXI (tin 1584230750855635066) còn sót số lượng 15 và mention role rank 10 bị mất một số — đã sửa trực tiếp tin cũ thành 14 người, khôi phục mention role 1539656889762324480, mục rank 1 ghi note, banner giữ nguyên. Đã đồng bộ taxi_kpi_state.json và taxi_roster_state.json local (14 người) để lượt 00:00 không thêm lại. Đã báo vào system-ai TAXI (tin 1588461409178493030). Chỉ xoá ở TAXI, không đụng server khác."
     },
     {
       "id": "mh-20270101-143552-7859",
@@ -701,8 +701,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "remove_person: dữ liệu: không thấy \"Tap Can Binh\" trong data.json (có thể đã xoá trước đó); bảng danh sách Discord: [CHƯA SỬA ĐƯỢC TIN NHẮN DISCORD: không thấy tên này trên tin nhắn danh sách gần nhất trong kênh]; remove_person: dữ liệu: không thấy \"anh thw em\" trong data.json (có thể đã xoá trước đó); bảng danh sách Discord: [CHƯA SỬA ĐƯỢC TIN NHẮN DISCORD: không thấy tên này ",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã kiểm chứng trực tiếp 01/01/2027: bảng KPI TAXI hiện tại (31/12, tin 1588242097448812686, đã sửa 14:35) không còn Tap Can Binh và Anh Thw Em, mục rank 1 ghi note; data.json TAXI còn 14 người. Đã đồng bộ taxi_kpi_state.json/taxi_roster_state.json local và báo vào system-ai TAXI (tin 1588461409178493030)."
     },
     {
       "id": "mh-20270101-143744-8940",
@@ -717,8 +717,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "AI tam gian doan, chuyen Muse xu ly",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã sửa trực tiếp bảng danh sách nhân viên TAXI (tin 1584230750855635066) ngày 01/01/2027: mention role trên cùng khôi phục thành <@&1539656889762324480> (role rank 10 Giám Đốc), số lượng sửa 15 thành 14 người, mục rank 1 trống ghi note, banner giữ nguyên; đã đọc lại bảng sau sửa và báo vào system-ai TAXI (tin 1588461409178493030), lãnh đạo xác nhận oke."
     },
     {
       "id": "mh-20270101-144057-3484",
@@ -733,8 +733,8 @@
       "staff_bot_done": false,
       "staff_bot_summary": "mark_excused: bảng điểm danh Discord: [CHƯA SỬA ĐƯỢC TIN NHẮN DISCORD: không thấy tag/tên các nhân sự này ở mục chưa điểm danh trong tin nhắn gần nhất]; dữ liệu: đã lưu có phép ngày 2026-01-01 vào data.json cho: Yardrat Luxury",
       "needs_discord_reply": true,
-      "status": "pending",
-      "muse_note": ""
+      "status": "done",
+      "muse_note": "Đã xử lý 01/01/2027: chỉ đạo ghi 1/1/2026 được hiểu theo ngữ cảnh là hết 01/01/2027. Đã sửa excused_overrides FDSA trong data.json local: Yardrat Luxury chỉ còn nghỉ có phép 30/12/2026, 31/12/2026, 01/01/2027, quay lại 02/01/2027; bỏ 02-09/01/2027 và mốc sai 2026-01-01 bot đã lưu. Đã báo lại system-ai FDSA (tin 1588463022026916042). Chờ push muse_handoff.json + data.json lên GitHub qua browser (worker không có browser.browse, GitHub connector chưa kết nối)."
     }
   ]
 }
