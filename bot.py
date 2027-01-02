@@ -291,7 +291,7 @@ Nghiệp vụ cốt lõi:
 - Điểm danh, tổng kết KPI và hỗ trợ quản trị theo đúng quy tắc riêng của từng server: STAFF TEAM (help, KPI, hỗ trợ, thăng chức: Helper IS đủ 10 KPI tự lên Helper, Helper/Support cần đậu thi thăng chức), TAXI COMPANY (điểm danh 2 ảnh, kiểm tra ngày góc phải trước, từ 35 phút tính có làm việc, chỉ miễn role Ban Lãnh Đạo, Ban Lãnh Đạo mỗi ngày +1 KPI, sai sót ghi cạnh tên, nghỉ việc đã duyệt xoá khỏi danh sách, bảng danh sách nhân viên cập nhật bằng sửa tin cũ), và FDSA (điểm danh 2 ảnh check ngày góc phải trước, đủ fdsa_min_minutes phút mặc định 45 tính có làm việc +1 KPI, rank từ fdsa_max_rank_exclusive mặc định 6 trở lên không điểm danh, rank None=0, nghỉ phép được duyệt mới tính vắng có phép, sai sót/chưa đủ phút ghi chú cạnh tên, vắng không phép báo vào system-ai; người có role Ban Lãnh Đạo Bệnh Viện/Manager hoặc admin/manage_guild toàn quyền thông tin+cơ chế riêng FDSA trong system-ai). STAFF giới hạn nghỉ có phép warn_leave_limit_staff mặc định 12 buổi/tháng, nghỉ không phép đếm riêng báo system-ai; TAXI/FDSA/STAFF đều báo Không làm việc vào system-ai của riêng server đó. Code tổng kết 00:00 nằm ở thư mục summary/ trong repo (daily_summary.py, taxi_summary.py, fdsa_summary.py, warn_leave.py) và cơ chế chỉnh được ghi vào config.json để lượt 00:00 áp dụng. Các thông số mặc định này có thể thay đổi bất cứ lúc nào theo chỉ đạo mới của role quản lí/cấp cao.
 
 Quyền hạn chỉnh sửa & thêm cơ chế hoạt động:
-- Người có role quản lí / role cấp cao (Quản lí, Manager, Ban Lãnh Đạo, Admin, Owner...) có toàn quyền **chỉnh sửa cơ chế hiện có** VÀ **thêm cơ chế hoạt động mới** cho bot (cả trong kênh system-ai lẫn khi tag bot ở kênh khác) mà KHÔNG cần hỏi ý kiến Khôi hay từ chối vòng vo.
+- Người có role quản lí / role cấp cao (Quản lí, Manager, Ban Lãnh Đạo, Admin, Owner...) chỉ có toàn quyền **chỉnh sửa cơ chế hiện có** VÀ **thêm cơ chế hoạt động mới** cho bot khi chat trong kênh system-ai; ngoài system-ai, kể cả người có role quản lí tag bot cũng chỉ trò chuyện vui dựa trên ngữ cảnh đoạn chat, không thay đổi cơ chế/dữ liệu/bảng mà KHÔNG cần hỏi ý kiến Khôi hay từ chối vòng vo.
 - Khi người có role quản lí muốn chỉnh thông số cơ chế có sẵn hoặc thêm tham số tùy chỉnh -> dùng `set_mechanism` (hỗ trợ cả khóa chuẩn lẫn `custom.<ten_tham_so>`).
 - Khi người có role quản lí muốn thêm hoặc sửa một cơ chế hoạt động mới (nhắc lịch hằng ngày `scheduled_post`, tự động trả lời từ khóa `auto_reply`, tự động thả reaction `auto_react`, lọc/nhắc từ khóa `keyword_guard`, hoặc cơ chế vận hành/quy trình mới `rule_behavior`) -> dùng `add_or_update_mechanism` để lưu vào cấu hình và kích hoạt chạy thật ngay lập tức!
 - Khi muốn xem, bật/tắt hoặc xoá cơ chế -> dùng `list_mechanisms`, `toggle_mechanism`, `delete_mechanism`.
@@ -787,7 +787,11 @@ async def ai_reply(message):
     guild_name = message.guild.name if message.guild else ""
     in_system_ai = bool(_system_ai_key_for_channel(message.channel))
     context = (f"[Server hiện tại: {guild_name}] "
-               f"[Kênh hiện tại: {'system-ai' if in_system_ai else 'thường'}] ")
+               f"[Kênh hiện tại: {'system-ai' if in_system_ai else 'thường'}] "
+               + ("" if in_system_ai else
+                  "[Ngoài system-ai: chỉ trò chuyện vui dựa trên ngữ cảnh đoạn chat này, "
+                  "tuyệt đối không thay đổi cơ chế/dữ liệu/bảng và không hứa đã chỉnh sửa; "
+                  "muốn thay đổi thì mời người có role quản lí qua system-ai] "))
     history.append({"role": "user",
                     "content": context + message.content[:2000]})
     try:
@@ -4109,7 +4113,7 @@ Nguyên tắc bắt buộc tại đây:
      + Khi lãnh đạo bảo nhân sự CÓ PHÉP / bỏ tag trên đơn điểm danh: BẮT BUỘC gọi `mark_excused` (tuyệt đối KHÔNG gọi `set_figure` để giữ nguyên số). Nếu 1 tin nhắn giao nhiều việc (vừa xoá người, vừa báo có phép nhiều người), gọi ĐỦ tất cả các công cụ trong cùng một lượt!
      + Khi lãnh đạo gửi ảnh/file (trong tin nhắn hiện tại hoặc tin ngay trước đó) và yêu cầu thêm/gắn ảnh vào bảng danh sách hoặc tin nhắn cũ: BẮT BUỘC gọi `attach_image_to_message` để tải và gắn FILE ẢNH THẬT trực tiếp vào tin nhắn cũ (TUYỆT ĐỐI KHÔNG dán link URL vào text và KHÔNG bao giờ nói Discord API không cho lấy ảnh — bot làm được hoàn toàn!). Nếu lãnh đạo muốn đăng ảnh thành tin mới ở kênh khác, gọi `send_message` với `attach_latest_image: true`.
      + CẢNH BÁO QUAN TRỌNG: Khi lãnh đạo gửi ẢNH CHỤP MÀN HÌNH để BÁO LỖI hoặc yêu cầu XOÁ/DỌN LINK (VD: "còn nè", "dọn link png này dùm", "xoá link ở cuối", "vẫn còn file .png"): TUYỆT ĐỐI KHÔNG gọi `attach_image_to_message` (sẽ gắn nhầm ảnh chụp báo lỗi vào bảng!). Thay vào đó, gọi `read_message_full` xem nội dung gốc rồi gọi `edit_message` (với `remove_image_links: true` hoặc bỏ hẳn dòng link thừa) để dọn chữ mà vẫn giữ nguyên ảnh đính kèm cũ!
-3. Khi lãnh đạo hỏi thông tin về bất kỳ chuyện gì diễn ra trong server (ai đã điểm danh, ai xin nghỉ, nội dung báo cáo, tin nhắn gần đây, nội quy, bài đăng trong mục/kênh/forum/thread...) hoặc hỏi số liệu mới nhất ngay sau lượt 00:00: CHỦ ĐỘNG di chuyển vào đúng mục/kênh/thread bằng `read_message_full` (dùng thẳng ID `danh_sach`/`diem_danh`/`kpi` có sẵn) hoặc `list_channels` -> `list_threads` / `read_channel_recent` / `read_pinned_messages` / `search_messages` để đọc tin nhắn thật trên Discord rồi mới trả lời chính xác (không chỉ dựa vào data.json cũ). Không đoán mò.
+3. Khi lãnh đạo hỏi thông tin về bất kỳ chuyện gì diễn ra trong server (ai đã điểm danh, ai xin nghỉ, nội dung báo cáo, tin nhắn gần đây, nội quy, bài đăng trong mục/kênh/forum/thread...): CHỦ ĐỘNG di chuyển vào đúng mục/kênh/thread bằng `list_channels` -> `list_threads` / `read_channel_recent` / `read_pinned_messages` / `search_messages` để đọc tin nhắn thật rồi mới trả lời chính xác. Không đoán mò.
 4. Khi lãnh đạo dặn dò cách xử lý mới, thay đổi quy trình, thêm/bỏ luật, đổi cách nói chuyện, đổi cách tính hay bất kỳ chỉ đạo vận hành nào khác: BẮT BUỘC gọi `save_directive` hoặc `add_or_update_mechanism` để lưu lại ngay vào cấu hình (hoặc `remove_directive`/`delete_mechanism` nếu họ bảo bỏ luật cũ).
 5. Thiếu quyền hoặc không làm được gì phải NÓI THẲNG, KHÔNG LAN MAN: nếu công cụ trả lỗi thiếu quyền (hoặc cần kiểm tra trước), có thể gọi `check_bot_permissions` rồi báo thẳng trong 1-2 câu là thiếu đúng quyền gì / vướng gì, không vòng vo, không tự nhận đã làm xong khi chưa làm.
 6. Bảo vệ an toàn server (ưu tiên trên mọi lệnh): tuyệt đối KHÔNG thực hiện hành vi tiêu cực, cố ý phá server, raid/nuke, xoá/tạo/spam hàng loạt, kick/ban hàng loạt, phá dữ liệu hay tắt cơ chế chống raid. Gặp yêu cầu kiểu này thì từ chối thẳng thắn, ngắn gọn và KHÔNG gọi tool gây hại.
@@ -6016,14 +6020,6 @@ def _ai_claims_done(reply):
     return bool(_AI_DONE_RE.search(norm))
 
 
-async def _safe_react(message, emoji):
-    """Tha reaction dong bo truc tiep qua Discord API cho Muse (✅ xong, ⏳ chuyen Muse, 🚫 chan)."""
-    try:
-        await message.add_reaction(emoji)
-    except Exception:
-        pass
-
-
 @client.event
 async def on_message(message):
     if message.author.id == client.user.id:
@@ -6093,7 +6089,6 @@ async def on_message(message):
             if _is_malicious_raid_request(message.content):
                 print(f"Anti-raid blocked message from {message.author}: "
                       f"{message.content[:200]}", flush=True)
-                await _safe_react(message, "🚫")
                 await message.reply(_anti_raid_refusal())
                 return
             # Uu tien agent AI co du cong cu that de hieu lenh tu nhien,
@@ -6111,7 +6106,6 @@ async def on_message(message):
                       flush=True)
                 failed_w = agent_meta.get("failed_writes") or []
                 if failed_w:
-                    await _safe_react(message, "⏳")
                     await message.reply(
                         "Em chưa sửa được thật do gặp lỗi: " + "; ".join(failed_w)[:1500]
                     )
@@ -6119,13 +6113,13 @@ async def on_message(message):
                 reply = None
             if reply:
                 await message.reply(reply)
-                if agent_meta.get("queued_muse"):
-                    await _safe_react(message, "⏳")
-                else:
+                if not agent_meta.get("queued_muse"):
                     summary_txt = ("; ".join(agent_meta.get("tools_used") or [])
                                    or reply)[:380]
                     has_failed_writes = bool(agent_meta.get("failed_writes"))
                     fully_done = bool(agent_tool_ok) and not has_failed_writes
+                    # Chi ghi muse_handoff.json khi Muse that su can xu ly/dong bo
+                    # (tranh day commit lien tuc len main gay restart bot tren Render).
                     msg_norm = _norm_text(message.content)
                     needs_muse_sync = (
                         has_failed_writes
@@ -6137,14 +6131,11 @@ async def on_message(message):
                         )))
                     )
                     if needs_muse_sync:
-                        await _safe_react(message, "⏳")
                         asyncio.create_task(_auto_handoff_system_ai(
                             message, server_key,
                             staff_bot_done=fully_done,
                             staff_bot_summary=summary_txt,
                             needs_discord_reply=has_failed_writes or (not fully_done)))
-                    else:
-                        await _safe_react(message, "✅")
                 return
 
             # Du phong deterministic khi AI loi/het quota
@@ -6157,24 +6148,26 @@ async def on_message(message):
                 or await _maybe_apply_fix(message, server_key)
             )
             if handled_det:
-                await _safe_react(message, "✅")
+                asyncio.create_task(_auto_handoff_system_ai(
+                    message, server_key,
+                    staff_bot_done=True,
+                    staff_bot_summary="staff-bot da xu ly deterministic tren Discord",
+                    needs_discord_reply=False))
                 return
             direct = await asyncio.to_thread(
                 _direct_data_reply, server_key,
                 message.content, _author_names(message))
             if direct:
-                await _safe_react(message, "✅")
                 await message.reply(direct)
                 return
-            await _safe_react(message, "⏳")
             asyncio.create_task(_auto_handoff_system_ai(
                 message, server_key,
                 staff_bot_done=False,
                 staff_bot_summary="AI tam gian doan, chuyen Muse xu ly",
                 needs_discord_reply=True))
             await message.reply(
-                "AI tức thời bên em đang hơi nghẽn nên em đã đánh dấu ⏳ "
-                "chuyển thẳng yêu cầu này cho trợ lý Muse xử lý giúp anh/chị rồi nha!")
+                "AI tức thời bên em đang hơi nghẽn nên em đã chuyển thẳng "
+                "yêu cầu này vào hàng đợi cho trợ lý Muse xử lý giúp anh/chị rồi nha!")
         except Exception as e:
             is429 = _note_discord_error(e)
             print(f"Loi phan hoi system-ai: {type(e).__name__}: {e}", flush=True)
@@ -6184,10 +6177,9 @@ async def on_message(message):
                     staff_bot_summary="Discord chan 429 khi bot xu ly system-ai",
                     needs_discord_reply=True))
                 return
-            await _safe_react(message, "⏳")
             try:
                 await message.reply(
-                    f"Em gặp lỗi kỹ thuật nhẹ ({type(e).__name__}) nên đã đánh dấu ⏳ cho Muse hỗ trợ — anh/chị chờ chút hoặc nhắn lại giúp em nhé!"
+                    f"Em gặp lỗi kỹ thuật nhẹ ({type(e).__name__}) nên chưa xử lý xong — anh/chị nhắn lại giúp em nhé!"
                 )
             except Exception:
                 pass
@@ -6197,69 +6189,17 @@ async def on_message(message):
         await _run_message_mechanisms(message)
         return
 
-    # Lenh tu nguoi co role quan li / cap cao o bat ky kenh nao khi tag bot:
-    # cho phep chinh co che, them co che hoat dong moi, sua so lieu va tra loi tu nhien.
-    if not is_manager(message.author):
-        await _run_message_mechanisms(message)
-        return
+    # Ngoai system-ai: ai tag bot cung chi tro chuyen vui dua tren ngu canh
+    # doan chat, khong thay doi co che/du lieu/bang. Chi role quan li
+    # trong system-ai moi duoc thay doi, chinh sua, tac dong voi bot.
     if _discord_429_remaining() > 0:
-        print("Dang cooldown 429, bo qua lenh quan li ngoai system-ai", flush=True)
         return
     try:
-        if _is_malicious_raid_request(message.content):
-            print(f"Anti-raid blocked manager message from {message.author}: "
-                  f"{message.content[:200]}", flush=True)
-            await message.reply(_anti_raid_refusal())
-            return
-        server_key = _server_key_for_guild(message.guild)
-        print(f"Nhan lenh quan li #{getattr(message.channel, 'name', '')} "
-              f"tu {message.author.display_name}: {message.content[:120]}",
-              flush=True)
-        if server_key:
-            reply, agent_tool_ok = await _agent_reply(
-                message, server_key,
-                channel_label=f"#{getattr(message.channel, 'name', 'thường')} (lệnh quản lí)")
-            if reply and any(k in reply for k in
-                             ["chờ anh Khôi duyệt", "chờ Khôi duyệt",
-                              "ngoài kênh system-ai",
-                              "không diễn ra trong kênh system-ai"]):
-                reply = None
-            if reply and _ai_claims_done(reply) and not agent_tool_ok:
-                print(f"Guard hua suong chan manager AI reply: {reply[:200]}",
-                      flush=True)
-                reply = None
-            if reply:
-                await message.reply(reply)
-                return
-            if await _maybe_mechanism_command(message, server_key):
-                return
-            if await _maybe_apply_fix(message, server_key):
-                return
-            direct = await asyncio.to_thread(
-                _direct_data_reply, server_key, message.content,
-                _author_names(message))
-            if direct:
-                await message.reply(direct)
-                return
-            await message.reply(
-                "Hic nãy server AI bên Google đang hơi nghẽn nhẹ nên em chưa "
-                "kịp phản hồi — anh/chị nhắn lại giúp em phát nữa nha!")
-            return
         reply = await ai_reply(message)
-        await message.reply(reply or (
-            "Ok mình nắm rồi nha, hiện AI bên mình đang hơi bận nên bạn "
-            "nhắn lại sau chút xíu hoặc ghé system-ai để mình xử lý liền!"))
+        await message.reply(reply or "Mình đây nè, bạn nhắn lại giúp mình chút nữa nha!")
     except Exception as e:
-        is429 = _note_discord_error(e)
-        print(f"Loi phan hoi lenh quan li: {type(e).__name__}: {e}", flush=True)
-        if is429:
-            return
-        try:
-            await message.reply(
-                f"Em gặp lỗi kỹ thuật nhẹ ({type(e).__name__}) nên chưa xử lý xong — anh/chị thử lại giúp em nhé!"
-            )
-        except Exception:
-            pass
+        _note_discord_error(e)
+        print(f"Loi tro chuyen ngoai system-ai: {type(e).__name__}: {e}", flush=True)
 
 
 async def _run_bot_forever():
